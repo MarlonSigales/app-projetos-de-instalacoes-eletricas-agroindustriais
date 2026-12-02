@@ -1464,7 +1464,7 @@ function distanciasDesenho(){const P=layoutPlanta(),out={quadros:[],ent:null,cir
 function aplicarDistancias(){const d=distanciasDesenho();let n=0;
   d.quadros.forEach(({q,L})=>{if(Math.abs((+q.L||0)-L)>0.01){q.L=L;n++;}});if(d.ent!=null&&Math.abs((+S.forn.Lent||0)-d.ent)>0.01){S.forn.Lent=d.ent;n++;}
   d.circ.forEach(({o,ld,lb})=>{const c=S.circ[o.i];if(!c)return;if(Math.abs((+c.ld||0)-ld)>0.01||Math.abs((+c.lb||0)-lb)>0.01){c.ld=ld;c.lb=lb;n++;}});return n;}
-let ED_VIEW=null,ED_FULL=null,ED_PAN=null;
+let ED_VIEW=null,ED_FULL=null,ED_PAN=null,ED_SEL=null;
 let ED_TABAB=false,ED_TOOL="sel",ED_UNDO=[],ED_NOVO=null,EDT=null,PIP=null,ED_FLOAT=false,ED_MOD={porta:"giro",janela:"correr"},ED_CARGA="aquecedor",ED_BIB={motor:"",tue:""};
 const edDoc=()=>PIP?PIP.document:document,edEl=id=>edDoc().getElementById(id);
 const ED_TOOLS=[["sel","Selecionar e arrastar (inclusive eletrodutos)","M5 3l13 8-6 1 4 7-2 1-4-7-5 4z"],["dobrar","Dobrar eletroduto — arraste um ponto do eletroduto","M3 18h7V7h11"],["amb","Ambiente — arraste um retângulo","M3 5h18v14H3z"],["porta","Porta — clique perto da parede","M4 20V4h9v16M13 4c5 0 7 4 7 8"],
@@ -1571,7 +1571,7 @@ function editorTabela(){const d=distanciasDesenho(),r=[];
   const dif=r.filter(([,a,b])=>Math.abs(a-b)>0.01).length;
   return `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0"><button type="button" class="btn small" id="edMed" title="Mede de novo todos os trechos pelo desenho atual">Atualizar medições</button><button type="button" class="btn small primary" id="edApl" ${dif?"":"disabled"}>Aplicar todas no cálculo${dif?` (${dif})`:""}</button><span style="font-size:12px;color:var(--muted,#666)">${dif?`${dif} trecho(s) diferente(s) do desenho`:"Os comprimentos do cálculo correspondem ao desenho."}</span></div>
   <div class="tbl"><table><thead><tr><th>Trecho</th><th class="num">Usado no cálculo (m)</th><th class="num">Medido no desenho (m)</th><th></th></tr></thead><tbody>${r.map(([t,a,b,k])=>{const df=Math.abs(a-b)>0.01;return `<tr><td>${esc(t)}</td><td class="num">${fmtN(a)}</td><td class="num" ${df?'style="color:#b3261e;font-weight:600"':""}>${fmtN(b)}</td><td>${df?`<button type="button" class="btn small" data-edrow="${k}" data-v="${b}">Aplicar</button>`:""}</td></tr>`;}).join("")}</tbody></table></div>`;}
-const ED_DICA={zoom:"Zoom por área: arraste um retângulo sobre a região que quer ampliar (clique simples aproxima 2×). Roda do mouse também dá zoom; botão Ajustar volta a ver tudo.",mao:"Mover a vista: arraste o desenho para deslocar a área visível (também funciona com o botão do meio do mouse em qualquer ferramenta).",sel:"Arraste para mover (eletrodutos se movem em paralelo e continuam ligados; movidos ficam em azul até você clicar em Atualizar) · botão direito em qualquer elemento para editar",dobrar:"Pressione num ponto do eletroduto e arraste: o trecho a partir dali se desloca e forma uma dobra",amb:"Pressione e arraste no espaço vazio para desenhar um ambiente",porta:"Clique perto da parede de um ambiente",janela:"Clique perto da parede de um ambiente",quadro:"Clique perto de uma parede",maq:"Escolha a máquina na biblioteca e clique dentro do ambiente onde ela fica",tue:"Escolha o tipo de carga e clique perto da parede onde ela fica",tug:"Clique dentro do ambiente para acrescentar uma tomada",lum:"Clique dentro do ambiente para acrescentar uma luminária",del:"Clique no elemento a apagar"};
+const ED_DICA={zoom:"Zoom por área: arraste um retângulo sobre a região que quer ampliar (clique simples aproxima 2×). Roda do mouse também dá zoom; botão Ajustar volta a ver tudo.",mao:"Mover a vista: arraste o desenho para deslocar a área visível (também funciona com o botão do meio do mouse em qualquer ferramenta).",sel:"Arraste para mover (eletrodutos se movem em paralelo e continuam ligados; movidos ficam em azul até você clicar em Atualizar) · botão direito em qualquer elemento para editar · clique num objeto e use as setas: 10 cm por toque (Shift: 1 m)",dobrar:"Pressione num ponto do eletroduto e arraste: o trecho a partir dali se desloca e forma uma dobra",amb:"Pressione e arraste no espaço vazio para desenhar um ambiente",porta:"Clique perto da parede de um ambiente",janela:"Clique perto da parede de um ambiente",quadro:"Clique perto de uma parede",maq:"Escolha a máquina na biblioteca e clique dentro do ambiente onde ela fica",tue:"Escolha o tipo de carga e clique perto da parede onde ela fica",tug:"Clique dentro do ambiente para acrescentar uma tomada",lum:"Clique dentro do ambiente para acrescentar uma luminária",del:"Clique no elemento a apagar"};
 function editorBarra(){return `${ED_TOOLS.map(([k,t,d])=>`<button type="button" class="ed-tool${ED_TOOL===k?" on":""}" data-edtool="${k}" title="${t}" aria-label="${t}" aria-pressed="${ED_TOOL===k}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="${d}"/></svg></button>`).join("")}
   <span class="ed-sep"></span>${(()=>{const n=(S.viasNovas||[]).length;return `<button type="button" class="ed-tool${n?" ed-pend":""}" id="edAtuB" title="Atualizar — confirma os traçados movidos (voltam à cor original) e recalcula as distâncias${n?` · ${n} pendente(s)`:""}" aria-label="Atualizar desenho"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v3.5h3.5M4 13a8 8 0 0 0 14.6 4.5M20 20v-3.5h-3.5"/><path d="M9 12l2 2 4-4"/></svg>${n?`<span class="ed-badge">${n}</span>`:""}</button>`;})()}<span class="ed-sep"></span>
   <button type="button" class="ed-tool" id="edZin" title="Zoom + (tecla +, ou roda do mouse)" aria-label="Aproximar"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M7.5 10.5h6M10.5 7.5v6"/></svg></button>
@@ -1610,10 +1610,10 @@ const ED_CSS=`.ed-panel{border:1px solid var(--line,#ccc);border-radius:8px;back
 V.edit=()=>`${head(STEPS.findIndex(s=>s.k==="edit"))}
 <p class="intro">Desenhe e ajuste a planta: use a barra à esquerda (estilo Paint) para selecionar, desenhar ambientes, portas, janelas, quadros, máquinas, pontos, tomadas e luminárias, ou apagar. Arraste os elementos para movê-los e clique com o <b>botão direito</b> em qualquer um para editar as características ali mesmo — inclusive o circuito e o quadro de cada ponto, ou criar um circuito ou quadro novo. Tudo realimenta o projeto: etapas 02 e 04, cálculos, comprimentos, plantas e diagramas.</p>
 ${PIP?`<div class="block"><p class="note">O editor está aberto numa janela flutuante. <button class="btn small" type="button" id="edPipX">Trazer de volta</button></p></div>`:editorPainel()}${nav()}`;
-function edAtualizar(tudo){const D=edDoc(),set=(k,h)=>{const el=D.querySelector(`[data-live="${k}"]`);if(el)el.innerHTML=h;};set("editor",editorSVG());if(tudo){set("edtab",editorTabela());set("edbarra",editorBarra());set("edopc",editorOpcoes());const d=D.getElementById("edDica");if(d)d.textContent=ED_DICA[ED_TOOL];}}
+function edAtualizar(tudo){const D=edDoc(),set=(k,h)=>{const el=D.querySelector(`[data-live="${k}"]`);if(el)el.innerHTML=h;};set("editor",editorSVG());edMarcaSel();if(tudo){set("edtab",editorTabela());set("edbarra",editorBarra());set("edopc",editorOpcoes());const d=D.getElementById("edDica");if(d)d.textContent=ED_DICA[ED_TOOL];}}
 function edVista(){return ED_VIEW||(ED_FULL?{...ED_FULL}:null);}
 let ED_ZT=null;
-function edAplicaVista(redes=true){const sv=edEl("edSvg");if(!sv||!ED_FULL)return;if(redes){clearTimeout(ED_ZT);ED_ZT=setTimeout(()=>{if(!ED_PAN&&!EDT&&!ED_NOVO)edAtualizar(false);},140);}const x1=+sv.dataset.x1,y2=+sv.dataset.y2,v=edVista();
+function edAplicaVista(redes=true){const sv=edEl("edSvg");if(!sv||!ED_FULL)return;setTimeout(edMarcaSel,0);if(redes){clearTimeout(ED_ZT);ED_ZT=setTimeout(()=>{if(!ED_PAN&&!EDT&&!ED_NOVO)edAtualizar(false);},140);}const x1=+sv.dataset.x1,y2=+sv.dataset.y2,v=edVista();
   sv.setAttribute("viewBox",`${(v.x-x1).toFixed(3)} ${(y2-v.yt).toFixed(3)} ${v.w.toFixed(3)} ${v.h.toFixed(3)}`);const z=edEl("edZoomN");if(z)z.textContent=`${Math.round(ED_FULL.w/v.w*100)}%`;}
 function edZoom(fat,c){const v=edVista();if(!v)return;const F=ED_FULL;let w=v.w/fat,h=v.h/fat;
   if(w>=F.w*1.0001&&fat<1){ED_VIEW=null;return edAplicaVista();}
@@ -1657,7 +1657,7 @@ function edCtxAbrir(ev,g){const D=edDoc(),box=D.getElementById("edCtx");if(!box)
   box.hidden=false;const vw=(PIP||window).innerWidth,vh=(PIP||window).innerHeight;box.style.left=Math.min(ev.clientX,vw-300)+"px";box.style.top=Math.max(4,Math.min(ev.clientY,vh-box.offsetHeight-8))+"px";}
 function edCtxAplicar(f){const tp=f.dataset.tp,i=+f.dataset.i,c=+f.dataset.c,v=n=>f.elements[n]?f.elements[n].value:undefined,num=n=>{const x=parseFloat(v(n));return isFinite(x)?x:0;};edSnap();
   const quadroDe=(val,x,y)=>val==="__novo"?novoQuadro(x,y):val;
-  if(tp==="amb"||tp==="res"){const a=S.ambientes[i];a.nome=v("nome")||a.nome;a.comprimento=Math.max(0.5,num("comprimento"));a.largura=Math.max(0.5,num("largura"));a.altura=Math.max(2,num("altura"));a.lux=num("lux");a.w=num("w")||a.w;a.infl=v("infl");a.zona=v("zona");}
+  if(tp==="amb"||tp==="res"){const a=S.ambientes[i];a.nome=v("nome")||a.nome;a.comprimento=Math.max(0.5,num("comprimento"));a.largura=Math.max(0.5,num("largura"));a.altura=Math.max(2,num("altura"));a.lux=num("lux");a.w=num("w")||a.w;a.infl=v("infl");a.zona=v("zona");const mC=conterSalas(i);if(mC)setTimeout(()=>edToast(mC),50);}
   else if(tp==="ab"){const o=S.aberturas[i];const md=v("modelo")||"";o.tipo=md.startsWith("j:")?"janela":(MODELOS_AB.porta[md]?"porta":v("tipo"));o.modelo=md.replace(/^j:/,"");if(!MODELOS_AB[o.tipo][o.modelo])o.modelo=o.tipo==="janela"?"correr":"giro";o.amb=v("amb");o.parede=v("parede");o.pos=Math.max(0,num("pos"));o.larg=Math.max(0.3,num("larg"));}
   else if(tp==="q"){const q=S.quadros[i],old=q.nome,nn=(v("nome")||old).trim();if(nn!==old&&!S.quadros.some(z=>z!==q&&z.nome===nn)){q.nome=nn;S.circ.forEach(x=>{if(x.q===old)x.q=nn;});S.quadros.forEach(x=>{if(x.pai===old)x.pai=nn;});}
     if(i&&v("pai"))q.pai=v("pai");q.met=v("met");q.infl=v("infl");if(i&&v("sigla")){q.sigla=v("sigla");const m=/^(QLF|QDC)-(.+)$/.exec(q.nome);if(m&&m[1]!==q.sigla){const old=q.nome,nn=`${q.sigla}-${m[2]}`;if(!S.quadros.some(z=>z!==q&&z.nome===nn)){q.nome=nn;S.circ.forEach(x=>{if(x.q===old)x.q=nn;});S.quadros.forEach(x=>{if(x.pai===old)x.pai=nn;});}}}}
@@ -1708,13 +1708,13 @@ function edDown(ev){const D=ev.target.ownerDocument;if(D!==edDoc()||!ev.target.c
   if(ED_TOOL==="amb"){ev.preventDefault();ED_NOVO=edPt(ev);return;}
   if((ED_TOOL==="sel"||ED_TOOL==="dobrar")&&g0&&g0.dataset.drag==="ch"){ev.preventDefault();const ch=layoutPlanta().chains[+g0.dataset.i];if(!ch)return;const p0=edPt(ev);
     const gp=ch.t==="h"?[Math.min(Math.max(p0[0],Math.min(ch.a[0],ch.b[0])),Math.max(ch.a[0],ch.b[0])),ch.a[1]]:[ch.a[0],Math.min(Math.max(p0[1],Math.min(ch.a[1],ch.b[1])),Math.max(ch.a[1],ch.b[1]))];
-    EDT={tp:ED_TOOL==="dobrar"?"dob":"ch",ch:{t:ch.t,a:[...ch.a],b:[...ch.b],ligs:[...ch.ligs]},p0,gp};return;}
+    EDT={tp:ED_TOOL==="dobrar"?"dob":"ch",ch:{t:ch.t,a:[...ch.a],b:[...ch.b],ligs:[...ch.ligs]},p0,gp};ED_SEL={tp:"ch",E:{tp:"ch",ch:{...EDT.ch,a:[...ch.a],b:[...ch.b]},gp}};edMarcaSel();return;}
   if((ED_TOOL==="sel"||ED_TOOL==="dobrar")&&g0&&g0.dataset.drag==="seg"){ev.preventDefault();const P_=layoutPlanta(),key=g0.dataset.key,k=+g0.dataset.k,pts=key==="ent"?P_.entRota?.pts:(P_.alim.find(a=>a.key===key)||{}).pts;if(!pts||!pts[k])return;
     const a=pts[k-1],b=pts[k],t=Math.abs(a[1]-b[1])<1e-6?"h":"v",p0=edPt(ev),gp=t==="h"?[Math.min(Math.max(p0[0],Math.min(a[0],b[0])),Math.max(a[0],b[0])),a[1]]:[a[0],Math.min(Math.max(p0[1],Math.min(a[1],b[1])),Math.max(a[1],b[1]))];
-    EDT={tp:ED_TOOL==="dobrar"?"dob":"ch",ch:{t,a:[...a],b:[...b],ligs:[key]},p0,gp};return;}
+    EDT={tp:ED_TOOL==="dobrar"?"dob":"ch",ch:{t,a:[...a],b:[...b],ligs:[key]},p0,gp};ED_SEL={tp:"ch",E:{tp:"ch",ch:{t,a:[...a],b:[...b],ligs:[key]},gp}};edMarcaSel();return;}
   if(ED_TOOL==="dobrar"){ev.preventDefault();edToast("Pressione sobre um eletroduto e arraste para dobrá-lo.");return;}
   if(ED_TOOL!=="sel"){ev.preventDefault();const [x,y]=edPt(ev);edFerramenta(x,y);return;}
-  const g=g0&&g0.dataset.drag?g0:null;if(!g)return;ev.preventDefault();edSnap();
+  const g=g0&&g0.dataset.drag?g0:null;ED_SEL=edSelDe(g);edMarcaSel();if(!g)return;ev.preventDefault();edSnap();
   const P=layoutPlanta(),tp=g.dataset.drag,i=+g.dataset.i,p0=edPt(ev);EDT={tp,i,c:+g.dataset.c,p0};
   if(tp==="amb"||tp==="res"){const r=P.amb[i];r.a.x=r.x;r.a.y=r.y;EDT.o={x:r.x,y:r.y,L:r.L,W:r.W};
     const den=(x,y)=>x>=r.x-0.3&&x<=r.x+r.L+0.3&&y>=r.y-0.3&&y<=r.y+r.W+0.3;
@@ -1746,7 +1746,9 @@ function edEncostar(E_){if(EDT!==E_)return;const a=S.ambientes[E_.i];if(!a)retur
   const outros=posAmbientes().filter(r=>r.a!==a&&r.L>0&&r.W>0);let bx=null,by=null;
   const cand=(m,v,B)=>{if(Math.abs(v)<=th&&Math.abs(v)>e&&(!m||Math.abs(v)<Math.abs(m.v)))return {v,B};return m;};
   outros.forEach(B=>{const ovY=ay<B.y+B.W-e&&ay+W>B.y+e,ovX=ax<B.x+B.L-e&&ax+L>B.x+e;
-    if(E_.tp==="amb"){if(ovY){bx=cand(bx,B.x-(ax+L),B);bx=cand(bx,B.x+B.L-ax,B);}if(ovX){by=cand(by,B.y-(ay+W),B);by=cand(by,B.y+B.W-ay,B);}}
+    const dentroB=ax>=B.x-0.05&&ay>=B.y-0.05&&ax+L<=B.x+B.L+0.05&&ay+W<=B.y+B.W+0.05;
+    if(E_.tp==="amb"){if(dentroB){bx=cand(bx,B.x-ax,B);bx=cand(bx,B.x+B.L-(ax+L),B);by=cand(by,B.y-ay,B);by=cand(by,B.y+B.W-(ay+W),B);}
+      else{if(ovY){bx=cand(bx,B.x-(ax+L),B);bx=cand(bx,B.x+B.L-ax,B);}if(ovX){by=cand(by,B.y-(ay+W),B);by=cand(by,B.y+B.W-ay,B);}}}
     else{if(ovY){bx=cand(bx,B.x-(ax+L),B);bx=cand(bx,B.x+B.L-(ax+L),B);}if(ovX){by=cand(by,B.y-(ay+W),B);by=cand(by,B.y+B.W-(ay+W),B);}}});
   if(!bx&&!by)return;const r2=v=>Math.round(v*100)/100;
   if(E_.tp==="amb"){if(bx)a.x=r2(ax+bx.v);if(by)a.y=r2(ay+by.v);const ddx=a.x-E_.o.x,ddy=a.y-E_.o.y;
@@ -1754,6 +1756,42 @@ function edEncostar(E_){if(EDT!==E_)return;const a=S.ambientes[E_.i];if(!a)retur
   else{if(bx&&L+bx.v>=1)a.comprimento=r2(L+bx.v);if(by&&W+by.v>=1)a.largura=r2(W+by.v);}
   E_.snap=E_.cl||E_.anc;edAtualizar(false);const nomes=[...new Set([bx,by].filter(Boolean).map(z=>z.B.a.nome))].join(" e ");
   edToast(`${a.nome} encostado em ${nomes}. Continue segurando para manter, ou arraste para soltar dali.`);}
+const r1=v=>Math.round(v*10)/10,r2_=v=>Math.round(v*100)/100;
+// desloca um ambiente com tudo o que está dentro dele (quadros, máquinas/TUE posicionadas, interruptores e salas internas)
+function edDeslocaAmb(i,dx,dy){const pos=posAmbientes(),me=pos[i];if(!me)return;const t=0.05,den=(x,y)=>x>=me.x-t&&x<=me.x+me.L+t&&y>=me.y-t&&y<=me.y+me.W+t;
+  const P=layoutPlanta();P.quad.forEach(z=>{if(den(z.x,z.y)){z.q.x=r2_(z.x+dx);z.q.y=r2_(z.y+dy);}});
+  S.circ.forEach(c=>{if(c.px!=null&&c.px!==""&&c.py!=null&&c.py!==""&&den(+c.px,+c.py)){c.px=r2_(+c.px+dx);c.py=r2_(+c.py+dy);}if(c.ipx!=null&&c.ipx!==""&&c.ipy!=null&&c.ipy!==""&&den(+c.ipx,+c.ipy)){c.ipx=r2_(+c.ipx+dx);c.ipy=r2_(+c.ipy+dy);}});
+  pos.forEach(r=>{if(r!==me&&r.x>=me.x-t&&r.y>=me.y-t&&r.x+r.L<=me.x+me.L+t&&r.y+r.W<=me.y+me.W+t&&r.L*r.W<me.L*me.W){r.a.x=r2_(r.x+dx);r.a.y=r2_(r.y+dy);}});
+  me.a.x=r2_(me.x+dx);me.a.y=r2_(me.y+dy);}
+// a sala menor sempre fica dentro da maior: sobreposição parcial → a menor é trazida para dentro da maior
+function conterSalas(i){const pos=posAmbientes(),me=pos[i];if(!me||!(me.L>0&&me.W>0))return null;const ar=r=>r.L*r.W,e=0.01;
+  const ov=(p,q)=>Math.max(0,Math.min(p.x+p.L,q.x+q.L)-Math.max(p.x,q.x))*Math.max(0,Math.min(p.y+p.W,q.y+q.W)-Math.max(p.y,q.y));
+  const den=(p,q)=>p.x>=q.x-e&&p.y>=q.y-e&&p.x+p.L<=q.x+q.L+e&&p.y+p.W<=q.y+q.W+e;const cl=(v,a,b)=>Math.min(Math.max(v,a),b);const msgs=[];
+  const traz=(pi,B)=>{const pr=pos[pi];if(pr.L>B.L+e||pr.W>B.W+e){msgs.push(`${pr.a.nome} (${fmt(pr.L,1)} × ${fmt(pr.W,1)} m) não cabe dentro de ${B.a.nome}: ajuste as medidas`);return;}
+    const nx=cl(pr.x,B.x,B.x+B.L-pr.L),ny=cl(pr.y,B.y,B.y+B.W-pr.W);if(Math.abs(nx-pr.x)+Math.abs(ny-pr.y)>1e-6){edDeslocaAmb(pi,nx-pr.x,ny-pr.y);msgs.push(`${pr.a.nome} colocado dentro de ${B.a.nome}`);}};
+  const mai=pos.filter(r=>r!==me&&r.L>0&&r.W>0&&ar(r)>ar(me)+e&&ov(me,r)>e&&!den(me,r)).sort((p,q)=>ov(me,q)-ov(me,p))[0];
+  if(mai)traz(i,mai);else pos.forEach((r,j)=>{if(r!==me&&r.L>0&&r.W>0&&ar(r)<ar(me)-e&&ov(me,r)>e&&!den(r,me))traz(j,me);});
+  return msgs.length?msgs.join("; ")+".":null;}
+// seleção + setas: 10 cm por toque (Shift: 1 m)
+function edSelDe(g){if(!g||!g.dataset.drag)return null;const d=g.dataset,tp=d.drag;
+  if(tp==="amb"||tp==="res"||tp==="q"||tp==="ab")return {tp,i:+d.i};if(tp==="maq"||tp==="tue"||tp==="int")return {tp,c:+d.c};if(tp==="ent")return {tp};return null;}
+function edMarcaSel(){const sv=edEl("edSvg");if(!sv)return;const o=sv.querySelector("#edSelBox");if(o)o.remove();if(!ED_SEL)return;const ns="http://www.w3.org/2000/svg",x1=+sv.dataset.x1,y2=+sv.dataset.y2;
+  let bb=null;if(ED_SEL.tp==="ch"){const c=ED_SEL.E.ch,d=ED_SEL.D||0,hz=c.t==="h",a=hz?[c.a[0],c.a[1]+d]:[c.a[0]+d,c.a[1]],b=hz?[c.b[0],c.b[1]+d]:[c.b[0]+d,c.b[1]];
+    bb={x:Math.min(a[0],b[0])-x1,y:y2-Math.max(a[1],b[1]),width:Math.abs(b[0]-a[0]),height:Math.abs(b[1]-a[1])};}
+  else{const q=ED_SEL.tp==="ent"?'[data-drag="ent"]':ED_SEL.i!=null?`[data-drag="${ED_SEL.tp}"][data-i="${ED_SEL.i}"]`:`[data-drag="${ED_SEL.tp}"][data-c="${ED_SEL.c}"]`;const el=sv.querySelector(q);if(!el){ED_SEL=null;return;}bb=el.getBBox();}
+  const pd=Math.max(0.15,(ED_FULL?ED_FULL.w:30)/300),r=document.createElementNS(ns,"rect");r.id="edSelBox";r.setAttribute("x",bb.x-pd);r.setAttribute("y",bb.y-pd);r.setAttribute("width",bb.width+2*pd);r.setAttribute("height",bb.height+2*pd);
+  r.setAttribute("fill","none");r.setAttribute("stroke","#f59e0b");r.setAttribute("stroke-width",pd*0.6);r.setAttribute("stroke-dasharray",`${pd*2} ${pd}`);r.setAttribute("pointer-events","none");sv.appendChild(r);}
+function edSeta(dx,dy){const sel=ED_SEL;if(!sel)return;if(!sel.snap0){edSnap();sel.snap0=true;}let msg=null;const P=layoutPlanta();
+  if(sel.tp==="amb"){const r=posAmbientes()[sel.i];if(!r)return;edDeslocaAmb(sel.i,r1(r.x+dx)-r.x,r1(r.y+dy)-r.y);msg=conterSalas(sel.i);}
+  else if(sel.tp==="res"){const a=S.ambientes[sel.i];a.comprimento=Math.max(1,r1(+a.comprimento+dx));a.largura=Math.max(1,r1(+a.largura+dy));msg=conterSalas(sel.i);}
+  else if(sel.tp==="q"){const z=P.quad[sel.i];if(!z)return;z.q.x=r1(z.x+dx);z.q.y=r1(z.y+dy);const P2=layoutPlanta(),w_=paredeMaisProxima(P2,z.q.x,z.q.y);if(w_){z.q.x=r2_(w_.x);z.q.y=r2_(w_.y);}}
+  else if(sel.tp==="maq"||sel.tp==="tue"){const f=P.amb.flatMap(r=>r.fix).find(z=>z.o.i===sel.c),c=S.circ[sel.c];if(!f||!c)return;c.px=r1(f.p[0]+dx);c.py=r1(f.p[1]+dy);}
+  else if(sel.tp==="int"){const it=P.amb.flatMap(r=>r.inters).find(z=>z.c===sel.c+1),c=S.circ[sel.c];if(!it||!c)return;c.ipx=r1(it.p[0]+dx);c.ipy=r1(it.p[1]+dy);}
+  else if(sel.tp==="ab"){const o=S.aberturas[sel.i],r=o&&posAmbientes().find(z=>z.a.id===o.amb);if(!r)return;const hz=o.parede==="inf"||o.parede==="sup",d=hz?dx:dy,lim=hz?r.L:r.W;if(!d)return;o.pos=r1(Math.min(Math.max(0,lim-o.larg),Math.max(0,(+o.pos||0)+d)));}
+  else if(sel.tp==="ent"){const e=espacoTotal();if(!e)return;const hz=S.forn.entLado==="inf"||S.forn.entLado==="sup",d=hz?dx:dy;if(!d)return;S.forn.entPos=r1(Math.min(hz?e.C:e.L,Math.max(0,(+S.forn.entPos||0)+d)));}
+  else if(sel.tp==="ch"){const hz=sel.E.ch.t==="h",d=hz?dy:dx;if(!d)return;if(sel.vias0==null){sel.vias0=JSON.stringify(S.vias||{});sel.novas0=JSON.stringify(S.viasNovas||[]);sel.D=0;}
+    const D=r1(sel.D+d);S.vias=JSON.parse(sel.vias0);S.viasNovas=JSON.parse(sel.novas0);if(Math.abs(D)>1e-6){const n=editarTracado(sel.E,D);if(!n)return edToast("Não foi possível mover este trecho.");}sel.D=D;}
+  calc();if(S.par.distAuto)aplicarDistancias();persist();soft();edAtualizar(true);if(msg)edToast(msg);}
 function edTracado(E_,d){const {t,a,b}=E_.ch,hz=t==="h",off=p=>hz?[p[0],p[1]+d]:[p[0]+d,p[1]];
   if(E_.tp==="ch")return [a,off(a),off(b),b];
   // dobra: o trecho entre o ponto pego e a ponta mais próxima se desloca; o resto fica
@@ -1765,12 +1803,13 @@ function edUp(ev){
   if(ED_NOVO){const a0=ED_NOVO;ED_NOVO=null;if(!edEl("edSvg"))return;const [x,y]=edPt(ev),sn=v=>Math.round(v*2)/2,X1=sn(Math.min(x,a0[0])),Y1=sn(Math.min(y,a0[1])),L=sn(Math.abs(x-a0[0])),W=sn(Math.abs(y-a0[1]));
     if(L<1||W<1){edAtualizar(false);return edToast("Arraste para desenhar um ambiente de pelo menos 1 × 1 m.");}
     edSnap();const n=S.ambientes.length+1;S.ambientes.push({id:`amb-${Date.now()}`,nome:`Ambiente ${n}`,comprimento:L,largura:W,altura:3,lux:300,lm:4000,w:40,uf:0.6,mf:0.8,espTomadas:5,espLum:1.5,infl:"seco",zona:"",saidas:1,x:X1,y:Y1});
-    return edFim(`Ambiente ${n} (${fmt(L,1)} × ${fmt(W,1)} m) incluído. Botão direito para nome e parâmetros.`);}
+    const mC=conterSalas(S.ambientes.length-1);return edFim(`Ambiente ${n} (${fmt(L,1)} × ${fmt(W,1)} m) incluído. Botão direito para nome e parâmetros.`+(mC?" "+mC:""));}
   if(EDT&&(EDT.tp==="ch"||EDT.tp==="dob")){const E_=EDT;EDT=null;const [x,y]=edPt(ev),d=Math.round((E_.ch.t==="h"?y-E_.p0[1]:x-E_.p0[0])*4)/4,pl=edEl("edPrevL");if(pl)pl.setAttribute("points","");
-    if(Math.abs(d)<0.2)return;edSnap();const n=editarTracado(E_,d);if(!n){ED_UNDO.pop();edAtualizar(false);return edToast("Não foi possível mover este trecho.");}
+    if(Math.abs(d)<0.2)return;edSnap();const n=editarTracado(E_,d);if(n&&ED_SEL&&ED_SEL.tp==="ch"&&E_.tp==="ch"){const c=ED_SEL.E.ch,hz=c.t==="h";c.a=hz?[c.a[0],c.a[1]+d]:[c.a[0]+d,c.a[1]];c.b=hz?[c.b[0],c.b[1]+d]:[c.b[0]+d,c.b[1]];}else if(E_.tp==="dob")ED_SEL=null;if(!n){ED_UNDO.pop();edAtualizar(false);return edToast("Não foi possível mover este trecho.");}
     return edFim(E_.tp==="dob"?`Eletroduto dobrado (${n} ligação(ões)); continua ligado aos mesmos pontos e as distâncias foram recalculadas.`:`Eletroduto movido (${n} ligação(ões)); continua ligado aos mesmos pontos e as distâncias foram recalculadas.`);}
   if(!EDT)return;const tp=EDT.tp,i=EDT.i,mv=EDT.mv;clearTimeout(EDT.tm);EDT=null;
   if(!mv){ED_UNDO.pop();return;}
+  if(tp==="amb"||tp==="res"){const m=conterSalas(i);if(m)edToast(m);}
   if(tp==="q"){const P=layoutPlanta(),r=P.quad[i],w_=r&&paredeMaisProxima(P,r.x,r.y);if(w_){r.q.x=Math.round(w_.x*100)/100;r.q.y=Math.round(w_.y*100)/100;}}
   if(S.par.distAuto){calc();const n=aplicarDistancias();if(n)edToast(`${n} comprimento(s) atualizado(s) pelo desenho.`);}
   persist();soft();edAtualizar(true);}
@@ -1802,6 +1841,9 @@ document.addEventListener("dblclick",ev=>{const a=ev.target.closest&&ev.target.c
   const i=STEPS.findIndex(x=>x.k==="edit");if(i<0)return;if(PIP){PIP.focus&&PIP.focus();return;}cur=i;render();try{localStorage.setItem(LSKEY+"-step",cur);}catch(_){}toast("Editor dos desenhos aberto.");});
 function edLigar(D){D.addEventListener("pointerdown",edDown);D.addEventListener("pointermove",edMove);D.addEventListener("pointerup",edUp);D.addEventListener("contextmenu",edCtx);D.addEventListener("click",edClick);D.addEventListener("submit",edSubmit);D.addEventListener("change",edChange);D.addEventListener("keydown",edTecla);D.addEventListener("wheel",edRoda,{passive:false});D.addEventListener("dblclick",edDuplo);D.addEventListener("mousedown",ev=>{if(ev.button===1&&ev.target.closest&&ev.target.closest("#edSvg"))ev.preventDefault();});
   D.addEventListener("keydown",ev=>{if(!edEl("edSvg")||/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName)||ev.ctrlKey||ev.metaKey||ev.altKey)return;
+    const ar={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[ev.key];
+    if(ar&&ED_SEL){ev.preventDefault();const st=ev.shiftKey?1:0.1;edSeta(ar[0]*st,ar[1]*st);return;}
+    if(ev.key==="Escape"&&ED_SEL){ED_SEL=null;edMarcaSel();return;}
     if(ev.key==="+"||ev.key==="="){ev.preventDefault();edZoom(1.5);}else if(ev.key==="-"){ev.preventDefault();edZoom(1/1.5);}else if(ev.key==="0"){ev.preventDefault();edAjustar();}});}
 edLigar(document);
 
@@ -1991,6 +2033,7 @@ document.addEventListener("input",e=>{
 });
 document.addEventListener("change",e=>{
   const t=e.target;
+  if(t.dataset.amb!=null&&t.dataset.f&&["x","y","comprimento","largura"].includes(t.dataset.f)&&!t.closest("#edCtx")){const m=conterSalas(+t.dataset.amb);if(m){toast(m);calc();persist();render(true);return;}}
   if(t.dataset.c!=null&&t.dataset.f==="cargaTipo"){const c=S.circ[+t.dataset.c],k=CARGAS_TUE[c.cargaTipo]||CARGAS_TUE.geral;c.fp=k.fp;if(Object.values(CARGAS_TUE).some(v=>v.pot===+c.pot))c.pot=k.pot;persist();render(true);return;}
   if(t.dataset.c!=null&&(t.dataset.re||t.dataset.f==="tipo")){const c=S.circ[+t.dataset.c];if(c.tipo==="motor"){c.unid="cv";c.eta=c.eta<1?c.eta:0.87;c.fu=0.87;c.fs=1.25;c.prot=c.prot||"dj";c.partida=c.partida||"direta";c.fusTipo=c.fusTipo||"gG";if(c.lig==="F+N"&&ligOK("3F",SISTEMAS[S.forn.sistema]))c.lig="3F";}else if(c.unid==="cv"){c.unid="W";c.eta=1;}persist();render(true);return;}
   if(t.dataset.c!=null&&["prot","partida","fusTipo","local","dr","ambiente"].includes(t.dataset.f)){render(true);return;}
