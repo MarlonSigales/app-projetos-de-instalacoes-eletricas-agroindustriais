@@ -1596,7 +1596,7 @@ const ED_CSS=`.ed-panel{border:1px solid var(--line,#ccc);border-radius:8px;back
 .ed-msg{position:absolute;left:56px;bottom:46px;background:#1f2a24;color:#fff;font-size:12px;padding:6px 10px;border-radius:6px;opacity:0;transition:opacity .3s;pointer-events:none}
 .ed-ctx{position:fixed;z-index:9500;background:#fff;border:1px solid #bbb;border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:10px;width:290px;font-size:12px}
 .ed-ctx h4{margin:0 0 8px;font-size:13px}.ed-ctx label{display:grid;grid-template-columns:110px 1fr;gap:6px;align-items:center;margin:4px 0}.ed-ctx input,.ed-ctx select{width:100%;font-size:12px;padding:3px 4px}
-.ed-ctx .ed-ctx-b{display:flex;gap:6px;justify-content:flex-end;margin-top:8px}.ed-tab{padding:6px 8px;font-size:12px}`;
+.ed-col{display:grid;grid-template-columns:62px 1fr auto;gap:6px;align-items:center;margin:5px 0}.ed-col select{width:100%;font-size:12px;padding:3px 4px}.ed-ctx .ed-ctx-b{display:flex;gap:6px;justify-content:flex-end;margin-top:8px}.ed-tab{padding:6px 8px;font-size:12px}`;
 (function(){const st=document.createElement("style");st.id="edCss";st.textContent=ED_CSS;document.head.appendChild(st);})();
 V.edit=()=>`${head(STEPS.findIndex(s=>s.k==="edit"))}
 <p class="intro">Desenhe e ajuste a planta: use a barra à esquerda (estilo Paint) para selecionar, desenhar ambientes, portas, janelas, quadros, máquinas, pontos, tomadas e luminárias, ou apagar. Arraste os elementos para movê-los e clique com o <b>botão direito</b> em qualquer um para editar as características ali mesmo — inclusive o circuito e o quadro de cada ponto, ou criar um circuito ou quadro novo. Tudo realimenta o projeto: etapas 02 e 04, cálculos, comprimentos, plantas e diagramas.</p>
@@ -1670,6 +1670,25 @@ function edCtxAplicar(f){const tp=f.dataset.tp,i=+f.dataset.i,c=+f.dataset.c,v=n
   else if(tp==="ch"){const ch=layoutPlanta().chains[i];if(v("acao")==="auto"&&ch)restaurarTrecho(ch);else if(v("acao")==="tudo"){S.guias=[];S.vias={};S.viasNovas=[];}else{ED_UNDO.pop();edCtxFechar();return;}}
   else if(tp==="ent"){S.forn.entLado=v("entLado");S.forn.entPos=num("entPos");S.forn.Lent=num("Lent");}
   edCtxFechar();edFim("Alterações aplicadas.");}
+function edDuplo(ev){const D=ev.target.ownerDocument;if(D!==edDoc()||!ev.target.closest||!ev.target.closest("#edSvg")||ED_TOOL!=="sel")return;
+  const g=ev.target.closest("[data-drag],[data-pt]");if(g&&!["amb","ch","seg"].includes(g.dataset.drag)){ev.preventDefault();return edCtxAbrir(ev,g);}
+  ev.preventDefault();const [x,y]=edPt(ev),sv=edEl("edSvg"),k=sv.getScreenCTM().a,th=Math.min(2,Math.max(0.4,40/k)),cl=(v,a,b)=>Math.min(Math.max(v,a),b);
+  let best=null;posAmbientes().filter(r=>r.L>0&&r.W>0).forEach(r=>{[["inf",[cl(x,r.x,r.x+r.L),r.y]],["sup",[cl(x,r.x,r.x+r.L),r.y+r.W]],["esq",[r.x,cl(y,r.y,r.y+r.W)]],["dir",[r.x+r.L,cl(y,r.y,r.y+r.W)]]].forEach(([ld,w])=>{
+    const d=Math.hypot(x-w[0],y-w[1]);const dentro=x>=r.x&&x<=r.x+r.L&&y>=r.y&&y<=r.y+r.W;if(d<=th&&(!best||d<best.d-1e-9||(Math.abs(d-best.d)<1e-9&&dentro)))best={r,ld,w,d};});});
+  const ri=ambEm(x,y);if(!best&&!ri)return edToast("Dê dois cliques dentro de um ambiente ou perto de uma parede.");
+  let pp,pi,ttl;if(best){const r=best.r,w=best.w,o=0.3;pp=w;pi=best.ld==="inf"?[w[0],r.y+o]:best.ld==="sup"?[w[0],r.y+r.W-o]:best.ld==="esq"?[r.x+o,w[1]]:[r.x+r.L-o,w[1]];
+    ttl=`${r.a.nome} — parede ${{inf:"inferior",sup:"superior",esq:"esquerda",dir:"direita"}[best.ld]}`;}else{pp=null;pi=[x,y];ttl=ri.a.nome;}
+  const f2=v=>(Math.round(v*100)/100);const box=D.getElementById("edCtx");if(!box)return;
+  const lin=(t,rot,sel)=>`<div class="ed-col"><b>${rot}</b>${sel||"<span></span>"}<button type="button" class="btn small primary" data-colocar="${t}" data-x="${f2(t==="tue"||t==="maq"?pi[0]:pp[0])}" data-y="${f2(t==="tue"||t==="maq"?pi[1]:pp[1])}">Colocar</button></div>`;
+  const mod=t=>`<select data-col="${t}">${Object.entries(MODELOS_AB[t]).map(([k,[tt]])=>`<option value="${k}" ${ED_MOD[t]===k?"selected":""}>${tt}</option>`).join("")}</select>`;
+  let h="";if(pp){h+=lin("porta","Porta",mod("porta"))+lin("janela","Janela",mod("janela"))+lin("quadro","Quadro");}
+  h+=lin("tue","TUE",`<select data-col="tue">${Object.entries(CARGAS_TUE).map(([k,v])=>`<option value="t:${k}" ${!ED_BIB.tue&&ED_CARGA===k?"selected":""}>${v.t} · ${fmtN(v.pot)} W</option>`).join("")}${optsBiblioteca("tue",ED_BIB.tue)}</select>`);
+  h+=lin("maq","Máquina",`<select data-col="maq"><option value="">Máquina genérica — 1 cv</option>${optsBiblioteca("motor",ED_BIB.motor)}</select>`);
+  box.innerHTML=`<div><h4>Posicionar · ${esc(ttl)}</h4>${h}<div class="ed-ctx-b"><button type="button" class="btn small" id="edCtxX">Fechar</button></div></div>`;
+  box.hidden=false;const vw=(PIP||window).innerWidth,vh=(PIP||window).innerHeight;box.style.left=Math.min(ev.clientX,vw-300)+"px";box.style.top=Math.max(4,Math.min(ev.clientY,vh-box.offsetHeight-8))+"px";}
+function edColocar(b){const t=b.dataset.colocar,x=+b.dataset.x,y=+b.dataset.y,sl=b.parentElement.querySelector("select");
+  if(sl){if(t==="porta"||t==="janela")ED_MOD[t]=sl.value;else if(t==="tue"){if(sl.value.startsWith("t:")){ED_CARGA=sl.value.slice(2);ED_BIB.tue="";}else ED_BIB.tue=sl.value;}else if(t==="maq")ED_BIB.motor=sl.value;}
+  edCtxFechar();const ant=ED_TOOL;ED_TOOL=t;try{edFerramenta(x,y);}finally{ED_TOOL=ant;}edAtualizar(true);}
 function edCtxFechar(){const b=edEl("edCtx");if(b){b.hidden=true;b.innerHTML="";}}
 // ---- eventos (na página e na janela flutuante)
 function edDown(ev){const D=ev.target.ownerDocument;if(D!==edDoc()||!ev.target.closest||!ev.target.closest("#edSvg"))return;if(ev.button===2)return;edCtxFechar();
@@ -1698,7 +1717,10 @@ function edMove(ev){if(ED_PAN){const v=ED_PAN.v,dx=(ev.clientX-ED_PAN.sx)/ED_PAN
   if(ev.target.ownerDocument!==edDoc()&&!EDT&&!ED_NOVO)return;
   if(ED_NOVO&&edEl("edSvg")){const [x,y]=edPt(ev),pr=edEl("edPrev"),sv=edEl("edSvg"),x1=+sv.dataset.x1,y2=+sv.dataset.y2;
     pr.setAttribute("x",Math.min(x,ED_NOVO[0])-x1);pr.setAttribute("y",y2-Math.max(y,ED_NOVO[1]));pr.setAttribute("width",Math.abs(x-ED_NOVO[0]));pr.setAttribute("height",Math.abs(y-ED_NOVO[1]));return;}
-  if(!EDT)return;const [x,y]=edPt(ev),dx=x-EDT.p0[0],dy=y-EDT.p0[1],sn=v=>Math.round(v*2)/2;
+  if(!EDT)return;
+  if(EDT.tp==="amb"||EDT.tp==="res"){if(EDT.snap){if(Math.hypot(ev.clientX-EDT.snap[0],ev.clientY-EDT.snap[1])<12)return;EDT.snap=null;}
+    EDT.cl=[ev.clientX,ev.clientY];if(!EDT.anc||Math.hypot(ev.clientX-EDT.anc[0],ev.clientY-EDT.anc[1])>4){EDT.anc=[ev.clientX,ev.clientY];clearTimeout(EDT.tm);const E_=EDT;EDT.tm=setTimeout(()=>edEncostar(E_),500);}}
+  const [x,y]=edPt(ev),dx=x-EDT.p0[0],dy=y-EDT.p0[1],sn=v=>Math.round(v*2)/2;if(Math.abs(dx)+Math.abs(dy)>0.02)EDT.mv=true;
   if(EDT.tp==="ch"||EDT.tp==="dob"){const pl=edEl("edPrevL"),sv=edEl("edSvg");if(!pl||!sv)return;const x1=+sv.dataset.x1,y2=+sv.dataset.y2,P_=([u,v])=>`${(u-x1).toFixed(3)},${(y2-v).toFixed(3)}`;
     const pts=edTracado(EDT,Math.round((EDT.ch.t==="h"?dy:dx)*4)/4);pl.setAttribute("points",pts.map(P_).join(" "));return;}
   if(EDT.tp==="amb"){const a=S.ambientes[EDT.i];a.x=sn(EDT.o.x+dx);a.y=sn(EDT.o.y+dy);const ddx=a.x-EDT.o.x,ddy=a.y-EDT.o.y;
@@ -1710,6 +1732,19 @@ function edMove(ev){if(ED_PAN){const v=ED_PAN.v,dx=(ev.clientX-ED_PAN.sx)/ED_PAN
   else if(EDT.tp==="ab"){const o=S.aberturas[EDT.i],r=posAmbientes().find(z=>z.a.id===o.amb);if(r){const hz=o.parede==="inf"||o.parede==="sup",lim=hz?r.L:r.W;o.pos=Math.round(Math.min(Math.max(0,lim-o.larg),Math.max(0,(hz?x-r.x:y-r.y)-o.larg/2))*10)/10;}}
   else if(EDT.tp==="ent"){const e=espacoTotal();if(e){const d=[["inf",Math.abs(y)],["sup",Math.abs(y-e.L)],["esq",Math.abs(x)],["dir",Math.abs(x-e.C)]].sort((a,b)=>a[1]-b[1])[0][0];S.forn.entLado=d;S.forn.entPos=Math.round(Math.min(d==="inf"||d==="sup"?e.C:e.L,Math.max(0,d==="inf"||d==="sup"?x:y))*2)/2;}}
   edAtualizar(false);}
+// segurando um ambiente parado perto de outro (≈0,5 s), a parede que se move encosta na parede fixa
+function edEncostar(E_){if(EDT!==E_)return;const a=S.ambientes[E_.i];if(!a)return;const L=+a.comprimento,W=+a.largura,ax=+a.x,ay=+a.y,th=1.5,e=0.01;
+  const outros=posAmbientes().filter(r=>r.a!==a&&r.L>0&&r.W>0);let bx=null,by=null;
+  const cand=(m,v,B)=>{if(Math.abs(v)<=th&&Math.abs(v)>e&&(!m||Math.abs(v)<Math.abs(m.v)))return {v,B};return m;};
+  outros.forEach(B=>{const ovY=ay<B.y+B.W-e&&ay+W>B.y+e,ovX=ax<B.x+B.L-e&&ax+L>B.x+e;
+    if(E_.tp==="amb"){if(ovY){bx=cand(bx,B.x-(ax+L),B);bx=cand(bx,B.x+B.L-ax,B);}if(ovX){by=cand(by,B.y-(ay+W),B);by=cand(by,B.y+B.W-ay,B);}}
+    else{if(ovY){bx=cand(bx,B.x-(ax+L),B);bx=cand(bx,B.x+B.L-(ax+L),B);}if(ovX){by=cand(by,B.y-(ay+W),B);by=cand(by,B.y+B.W-(ay+W),B);}}});
+  if(!bx&&!by)return;const r2=v=>Math.round(v*100)/100;
+  if(E_.tp==="amb"){if(bx)a.x=r2(ax+bx.v);if(by)a.y=r2(ay+by.v);const ddx=a.x-E_.o.x,ddy=a.y-E_.o.y;
+    (E_.qs||[]).forEach(z=>{z.q.x=Math.round((z.x+ddx)*100)/100;z.q.y=Math.round((z.y+ddy)*100)/100;});(E_.ms||[]).forEach(z=>{if(z.c){z.c.px=z.x+ddx;z.c.py=z.y+ddy;}});}
+  else{if(bx&&L+bx.v>=1)a.comprimento=r2(L+bx.v);if(by&&W+by.v>=1)a.largura=r2(W+by.v);}
+  E_.snap=E_.cl||E_.anc;edAtualizar(false);const nomes=[...new Set([bx,by].filter(Boolean).map(z=>z.B.a.nome))].join(" e ");
+  edToast(`${a.nome} encostado em ${nomes}. Continue segurando para manter, ou arraste para soltar dali.`);}
 function edTracado(E_,d){const {t,a,b}=E_.ch,hz=t==="h",off=p=>hz?[p[0],p[1]+d]:[p[0]+d,p[1]];
   if(E_.tp==="ch")return [a,off(a),off(b),b];
   // dobra: o trecho entre o ponto pego e a ponta mais próxima se desloca; o resto fica
@@ -1725,13 +1760,15 @@ function edUp(ev){
   if(EDT&&(EDT.tp==="ch"||EDT.tp==="dob")){const E_=EDT;EDT=null;const [x,y]=edPt(ev),d=Math.round((E_.ch.t==="h"?y-E_.p0[1]:x-E_.p0[0])*4)/4,pl=edEl("edPrevL");if(pl)pl.setAttribute("points","");
     if(Math.abs(d)<0.2)return;edSnap();const n=editarTracado(E_,d);if(!n){ED_UNDO.pop();edAtualizar(false);return edToast("Não foi possível mover este trecho.");}
     return edFim(E_.tp==="dob"?`Eletroduto dobrado (${n} ligação(ões)); continua ligado aos mesmos pontos e as distâncias foram recalculadas.`:`Eletroduto movido (${n} ligação(ões)); continua ligado aos mesmos pontos e as distâncias foram recalculadas.`);}
-  if(!EDT)return;const tp=EDT.tp,i=EDT.i;EDT=null;
+  if(!EDT)return;const tp=EDT.tp,i=EDT.i,mv=EDT.mv;clearTimeout(EDT.tm);EDT=null;
+  if(!mv){ED_UNDO.pop();return;}
   if(tp==="q"){const P=layoutPlanta(),r=P.quad[i],w_=r&&paredeMaisProxima(P,r.x,r.y);if(w_){r.q.x=Math.round(w_.x*100)/100;r.q.y=Math.round(w_.y*100)/100;}}
   if(S.par.distAuto){calc();const n=aplicarDistancias();if(n)edToast(`${n} comprimento(s) atualizado(s) pelo desenho.`);}
   persist();soft();edAtualizar(true);}
 function edCtx(ev){if(!ev.target.closest||!ev.target.closest("#edSvg"))return;const g=ev.target.closest("[data-drag],[data-pt]");ev.preventDefault();if(g)edCtxAbrir(ev,g);}
 function edClick(ev){const sm=ev.target.closest&&ev.target.closest("#edTabD > summary");if(sm){ED_TABAB=!sm.parentElement.open;return;}const b=ev.target.closest&&ev.target.closest("button,input");if(!b)return;
   if(b.dataset.edtool){ED_TOOL=b.dataset.edtool;edAtualizar(true);return;}
+  if(b.dataset.colocar){edColocar(b);return;}
   const id=b.id||"";if(!id&&!b.dataset.edrow)return;
   if(id==="edUndo"){const j=ED_UNDO.pop();if(j){S=normalizar(JSON.parse(j));calc();persist();soft();edAtualizar(true);edRender();edToast("Alteração desfeita.");}return;}
   if(id==="edZin"){edZoom(1.5);return;}if(id==="edZout"){edZoom(1/1.5);return;}if(id==="edZfit"){edAjustar();return;}
@@ -1754,7 +1791,7 @@ function edTecla(ev){if(ev.key==="Escape"){edCtxFechar();if(ED_FLOAT&&!PIP){ED_F
 // duplo clique numa planta (croqui da etapa 02 ou outra prévia marcada com data-abre-editor) → editor dos desenhos
 document.addEventListener("dblclick",ev=>{const a=ev.target.closest&&ev.target.closest("[data-abre-editor]");if(!a||ev.target.closest("#edSvg"))return;ev.preventDefault();
   const i=STEPS.findIndex(x=>x.k==="edit");if(i<0)return;if(PIP){PIP.focus&&PIP.focus();return;}cur=i;render();try{localStorage.setItem(LSKEY+"-step",cur);}catch(_){}toast("Editor dos desenhos aberto.");});
-function edLigar(D){D.addEventListener("pointerdown",edDown);D.addEventListener("pointermove",edMove);D.addEventListener("pointerup",edUp);D.addEventListener("contextmenu",edCtx);D.addEventListener("click",edClick);D.addEventListener("submit",edSubmit);D.addEventListener("change",edChange);D.addEventListener("keydown",edTecla);D.addEventListener("wheel",edRoda,{passive:false});D.addEventListener("mousedown",ev=>{if(ev.button===1&&ev.target.closest&&ev.target.closest("#edSvg"))ev.preventDefault();});
+function edLigar(D){D.addEventListener("pointerdown",edDown);D.addEventListener("pointermove",edMove);D.addEventListener("pointerup",edUp);D.addEventListener("contextmenu",edCtx);D.addEventListener("click",edClick);D.addEventListener("submit",edSubmit);D.addEventListener("change",edChange);D.addEventListener("keydown",edTecla);D.addEventListener("wheel",edRoda,{passive:false});D.addEventListener("dblclick",edDuplo);D.addEventListener("mousedown",ev=>{if(ev.button===1&&ev.target.closest&&ev.target.closest("#edSvg"))ev.preventDefault();});
   D.addEventListener("keydown",ev=>{if(!edEl("edSvg")||/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName)||ev.ctrlKey||ev.metaKey||ev.altKey)return;
     if(ev.key==="+"||ev.key==="="){ev.preventDefault();edZoom(1.5);}else if(ev.key==="-"){ev.preventDefault();edZoom(1/1.5);}else if(ev.key==="0"){ev.preventDefault();edAjustar();}});}
 edLigar(document);
