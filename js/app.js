@@ -1455,6 +1455,7 @@ function distanciasDesenho(){const P=layoutPlanta(),out={quadros:[],ent:null,cir
 function aplicarDistancias(){const d=distanciasDesenho();let n=0;
   d.quadros.forEach(({q,L})=>{if(Math.abs((+q.L||0)-L)>0.01){q.L=L;n++;}});if(d.ent!=null&&Math.abs((+S.forn.Lent||0)-d.ent)>0.01){S.forn.Lent=d.ent;n++;}
   d.circ.forEach(({o,ld,lb})=>{const c=S.circ[o.i];if(!c)return;if(Math.abs((+c.ld||0)-ld)>0.01||Math.abs((+c.lb||0)-lb)>0.01){c.ld=ld;c.lb=lb;n++;}});return n;}
+let ED_VIEW=null,ED_FULL=null,ED_PAN=null;
 let ED_TABAB=false,ED_TOOL="sel",ED_UNDO=[],ED_NOVO=null,EDT=null,PIP=null,ED_FLOAT=false,ED_MOD={porta:"giro",janela:"correr"},ED_CARGA="aquecedor",ED_BIB={motor:"",tue:""};
 const edDoc=()=>PIP?PIP.document:document,edEl=id=>edDoc().getElementById(id);
 const ED_TOOLS=[["sel","Selecionar e arrastar (inclusive eletrodutos)","M5 3l13 8-6 1 4 7-2 1-4-7-5 4z"],["dobrar","Dobrar eletroduto — arraste um ponto do eletroduto","M3 18h7V7h11"],["amb","Ambiente — arraste um retângulo","M3 5h18v14H3z"],["porta","Porta — clique perto da parede","M4 20V4h9v16M13 4c5 0 7 4 7 8"],
@@ -1524,9 +1525,10 @@ function edApagar(g){const tp=g.dataset.drag||g.dataset.pt,i=+g.dataset.i,c=+g.d
   ED_UNDO.pop();}
 function editorSVG(){
   if(!S.ambientes.length)return `<p class="note warn" style="margin:12px">Desenhe um ambiente com a ferramenta Ambiente (ou cadastre na etapa 02).</p><svg id="edSvg" viewBox="0 0 40 20" style="width:100%;height:100%;background:#fff;touch-action:none" data-x1="0" data-y2="20"><rect id="edPrev" x="0" y="0" width="0" height="0" fill="#1f3b5a" fill-opacity="0.12"/></svg>`;
-  const P=layoutPlanta(),bb=P.bb,m=1.5,x1=bb.x1-m,y2=bb.y2+m,W=bb.x2-bb.x1+2*m,H=bb.y2-bb.y1+2*m,X=v=>(v-x1).toFixed(3),Y=v=>(y2-v).toFixed(3),f=Math.max(0.3,Math.min(W,H)/45);
+  const P=layoutPlanta(),bb=P.bb,m=1.5,x1=bb.x1-m,y2=bb.y2+m,W=bb.x2-bb.x1+2*m,H=bb.y2-bb.y1+2*m,X=v=>(v-x1).toFixed(3),Y=v=>(y2-v).toFixed(3),f=Math.max(0.3,Math.min(W,H)/45)*(ED_VIEW?Math.sqrt(Math.min(1,ED_VIEW.w/W)):1);
   const ln=(a,b,c,d,st,w,da="")=>`<line x1="${X(a)}" y1="${Y(b)}" x2="${X(c)}" y2="${Y(d)}" stroke="${st}" stroke-width="${w}" ${da?`stroke-dasharray="${da}"`:""} pointer-events="none"/>`;
-  let s=`<svg id="edSvg" viewBox="0 0 ${W.toFixed(2)} ${H.toFixed(2)}" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block;background:#fff;touch-action:none;user-select:none" data-x1="${x1}" data-y2="${y2}">`;
+  ED_FULL={x:x1,yt:y2,w:W,h:H};const vb=ED_VIEW?`${(ED_VIEW.x-x1).toFixed(3)} ${(y2-ED_VIEW.yt).toFixed(3)} ${ED_VIEW.w.toFixed(3)} ${ED_VIEW.h.toFixed(3)}`:`0 0 ${W.toFixed(2)} ${H.toFixed(2)}`;
+  let s=`<svg id="edSvg" viewBox="${vb}" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block;background:#fff;touch-action:none;user-select:none;${ED_TOOL==="mao"?"cursor:grab":ED_TOOL==="zoom"?"cursor:zoom-in":""}" data-x1="${x1}" data-y2="${y2}">`;
   if(P.esp)s+=`<rect x="${X(0)}" y="${Y(P.esp.L)}" width="${P.esp.C}" height="${P.esp.L}" fill="#f6f8f4" stroke="#2e5d34" stroke-width="${f/6}" stroke-dasharray="${f} ${f/4} ${f/8} ${f/4} ${f/8} ${f/4}"/>`;
   P.amb.forEach((r,i)=>{s+=`<rect data-drag="amb" data-i="${i}" x="${X(r.x)}" y="${Y(r.y+r.W)}" width="${r.L}" height="${r.W}" fill="${temXY(r.a)?"#dfe9f5":"#fff4d6"}" fill-opacity="0.85" stroke="#1f3b5a" stroke-width="${f/5}" style="cursor:move"><title>${esc(r.a.nome)} — arraste; botão direito para editar</title></rect>
     <text x="${X(r.x+0.3)}" y="${(+Y(r.y+r.W-0.3)+f).toFixed(3)}" font-size="${f}" fill="#1f3b5a" pointer-events="none">${esc(r.a.nome)} · ${fmt(r.L,1)} × ${fmt(r.W,1)} m</text>
@@ -1560,9 +1562,16 @@ function editorTabela(){const d=distanciasDesenho(),r=[];
   const dif=r.filter(([,a,b])=>Math.abs(a-b)>0.01).length;
   return `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0"><button type="button" class="btn small" id="edMed" title="Mede de novo todos os trechos pelo desenho atual">Atualizar medições</button><button type="button" class="btn small primary" id="edApl" ${dif?"":"disabled"}>Aplicar todas no cálculo${dif?` (${dif})`:""}</button><span style="font-size:12px;color:var(--muted,#666)">${dif?`${dif} trecho(s) diferente(s) do desenho`:"Os comprimentos do cálculo correspondem ao desenho."}</span></div>
   <div class="tbl"><table><thead><tr><th>Trecho</th><th class="num">Usado no cálculo (m)</th><th class="num">Medido no desenho (m)</th><th></th></tr></thead><tbody>${r.map(([t,a,b,k])=>{const df=Math.abs(a-b)>0.01;return `<tr><td>${esc(t)}</td><td class="num">${fmtN(a)}</td><td class="num" ${df?'style="color:#b3261e;font-weight:600"':""}>${fmtN(b)}</td><td>${df?`<button type="button" class="btn small" data-edrow="${k}" data-v="${b}">Aplicar</button>`:""}</td></tr>`;}).join("")}</tbody></table></div>`;}
-const ED_DICA={sel:"Arraste para mover (eletrodutos se movem em paralelo e continuam ligados; movidos ficam em azul até você clicar em Atualizar) · botão direito em qualquer elemento para editar",dobrar:"Pressione num ponto do eletroduto e arraste: o trecho a partir dali se desloca e forma uma dobra",amb:"Pressione e arraste no espaço vazio para desenhar um ambiente",porta:"Clique perto da parede de um ambiente",janela:"Clique perto da parede de um ambiente",quadro:"Clique perto de uma parede",maq:"Escolha a máquina na biblioteca e clique dentro do ambiente onde ela fica",tue:"Escolha o tipo de carga e clique perto da parede onde ela fica",tug:"Clique dentro do ambiente para acrescentar uma tomada",lum:"Clique dentro do ambiente para acrescentar uma luminária",del:"Clique no elemento a apagar"};
+const ED_DICA={zoom:"Zoom por área: arraste um retângulo sobre a região que quer ampliar (clique simples aproxima 2×). Roda do mouse também dá zoom; botão Ajustar volta a ver tudo.",mao:"Mover a vista: arraste o desenho para deslocar a área visível (também funciona com o botão do meio do mouse em qualquer ferramenta).",sel:"Arraste para mover (eletrodutos se movem em paralelo e continuam ligados; movidos ficam em azul até você clicar em Atualizar) · botão direito em qualquer elemento para editar",dobrar:"Pressione num ponto do eletroduto e arraste: o trecho a partir dali se desloca e forma uma dobra",amb:"Pressione e arraste no espaço vazio para desenhar um ambiente",porta:"Clique perto da parede de um ambiente",janela:"Clique perto da parede de um ambiente",quadro:"Clique perto de uma parede",maq:"Escolha a máquina na biblioteca e clique dentro do ambiente onde ela fica",tue:"Escolha o tipo de carga e clique perto da parede onde ela fica",tug:"Clique dentro do ambiente para acrescentar uma tomada",lum:"Clique dentro do ambiente para acrescentar uma luminária",del:"Clique no elemento a apagar"};
 function editorBarra(){return `${ED_TOOLS.map(([k,t,d])=>`<button type="button" class="ed-tool${ED_TOOL===k?" on":""}" data-edtool="${k}" title="${t}" aria-label="${t}" aria-pressed="${ED_TOOL===k}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="${d}"/></svg></button>`).join("")}
-  <span class="ed-sep"></span>${(()=>{const n=(S.viasNovas||[]).length;return `<button type="button" class="ed-tool${n?" ed-pend":""}" id="edAtuB" title="Atualizar — confirma os traçados movidos (voltam à cor original) e recalcula as distâncias${n?` · ${n} pendente(s)`:""}" aria-label="Atualizar desenho"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v3.5h3.5M4 13a8 8 0 0 0 14.6 4.5M20 20v-3.5h-3.5"/><path d="M9 12l2 2 4-4"/></svg>${n?`<span class="ed-badge">${n}</span>`:""}</button>`;})()}<button type="button" class="ed-tool" id="edUndo" title="Desfazer" aria-label="Desfazer" ${ED_UNDO.length?"":"disabled"}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>`;}
+  <span class="ed-sep"></span>${(()=>{const n=(S.viasNovas||[]).length;return `<button type="button" class="ed-tool${n?" ed-pend":""}" id="edAtuB" title="Atualizar — confirma os traçados movidos (voltam à cor original) e recalcula as distâncias${n?` · ${n} pendente(s)`:""}" aria-label="Atualizar desenho"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v3.5h3.5M4 13a8 8 0 0 0 14.6 4.5M20 20v-3.5h-3.5"/><path d="M9 12l2 2 4-4"/></svg>${n?`<span class="ed-badge">${n}</span>`:""}</button>`;})()}<span class="ed-sep"></span>
+  <button type="button" class="ed-tool" id="edZin" title="Zoom + (tecla +, ou roda do mouse)" aria-label="Aproximar"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M7.5 10.5h6M10.5 7.5v6"/></svg></button>
+  <button type="button" class="ed-tool" id="edZout" title="Zoom − (tecla −, ou roda do mouse)" aria-label="Afastar"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M7.5 10.5h6"/></svg></button>
+  <button type="button" class="ed-tool" id="edZfit" title="Ajustar tudo à tela (tecla 0)" aria-label="Ajustar tudo à tela"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><rect x="8" y="8" width="8" height="8"/></svg></button>
+  <button type="button" class="ed-tool${ED_TOOL==="zoom"?" on":""}" data-edtool="zoom" title="Zoom por área — arraste um retângulo" aria-label="Zoom por área" aria-pressed="${ED_TOOL==="zoom"}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 3h10v8H3z" stroke-dasharray="2 2"/><circle cx="15" cy="15" r="4"/><path d="M18 18l3 3"/></svg></button>
+  <button type="button" class="ed-tool${ED_TOOL==="mao"?" on":""}" data-edtool="mao" title="Mover a vista (ou arraste com o botão do meio)" aria-label="Mover a vista" aria-pressed="${ED_TOOL==="mao"}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/></svg></button>
+  <span id="edZoomN" class="ed-zn">${ED_VIEW&&ED_FULL?Math.round(ED_FULL.w/ED_VIEW.w*100):100}%</span>
+  <span class="ed-sep"></span><button type="button" class="ed-tool" id="edUndo" title="Desfazer" aria-label="Desfazer" ${ED_UNDO.length?"":"disabled"}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>`;}
 function editorOpcoes(){if(ED_TOOL==="porta"||ED_TOOL==="janela")return `<select id="edMod" aria-label="Modelo">${Object.entries(MODELOS_AB[ED_TOOL]).map(([k,[t,sg]])=>`<option value="${k}" ${ED_MOD[ED_TOOL]===k?"selected":""}>${t} (${sg})</option>`).join("")}</select>`;
   if(ED_TOOL==="tue")return `<select id="edCarga" aria-label="Carga" style="max-width:320px"><optgroup label="Genérica">${Object.entries(CARGAS_TUE).map(([k,v])=>`<option value="t:${k}" ${!ED_BIB.tue&&ED_CARGA===k?"selected":""}>${v.t} · ${fmtN(v.pot)} W</option>`).join("")}</optgroup>${optsBiblioteca("tue",ED_BIB.tue)}</select>`;
   if(ED_TOOL==="maq")return `<select id="edMaq" aria-label="Máquina" style="max-width:320px"><option value="">Máquina genérica — 1 cv</option>${optsBiblioteca("motor",ED_BIB.motor)}</select>`;return "";}
@@ -1582,7 +1591,7 @@ const ED_CSS=`.ed-panel{border:1px solid var(--line,#ccc);border-radius:8px;back
 .ed-corpo{display:flex;flex:1;min-height:440px}.ed-panel.ed-float .ed-corpo,.ed-panel.ed-pip .ed-corpo{min-height:0;height:calc(100% - 90px)}
 .ed-barra{display:flex;flex-direction:column;gap:4px;padding:6px;border-right:1px solid var(--line,#ddd);background:var(--sheet-2,#f5f5f2);position:sticky;top:0;align-self:flex-start}
 .ed-tool{width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--line,#ccc);border-radius:6px;background:#fff;color:#333;cursor:pointer}
-.ed-tool.on{background:#1f3b5a;color:#fff;border-color:#1f3b5a}.ed-tool{position:relative}.ed-tool.ed-pend{background:#2563eb;color:#fff;border-color:#2563eb}.ed-badge{position:absolute;top:-6px;right:-6px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:#dc2626;color:#fff;font-size:10px;line-height:16px;text-align:center;font-weight:700}.ed-tool:disabled{opacity:.4;cursor:default}.ed-sep{height:6px}
+.ed-tool.on{background:#1f3b5a;color:#fff;border-color:#1f3b5a}.ed-tool{position:relative}.ed-zn{font-size:10px;text-align:center;color:#555;width:36px}.ed-tool.ed-pend{background:#2563eb;color:#fff;border-color:#2563eb}.ed-badge{position:absolute;top:-6px;right:-6px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:#dc2626;color:#fff;font-size:10px;line-height:16px;text-align:center;font-weight:700}.ed-tool:disabled{opacity:.4;cursor:default}.ed-sep{height:6px}
 .ed-tela{flex:1;min-width:0;padding:6px;height:min(70vh,640px)}.ed-panel.ed-float .ed-tela,.ed-panel.ed-pip .ed-tela{height:auto}
 .ed-msg{position:absolute;left:56px;bottom:46px;background:#1f2a24;color:#fff;font-size:12px;padding:6px 10px;border-radius:6px;opacity:0;transition:opacity .3s;pointer-events:none}
 .ed-ctx{position:fixed;z-index:9500;background:#fff;border:1px solid #bbb;border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:10px;width:290px;font-size:12px}
@@ -1593,6 +1602,19 @@ V.edit=()=>`${head(STEPS.findIndex(s=>s.k==="edit"))}
 <p class="intro">Desenhe e ajuste a planta: use a barra à esquerda (estilo Paint) para selecionar, desenhar ambientes, portas, janelas, quadros, máquinas, pontos, tomadas e luminárias, ou apagar. Arraste os elementos para movê-los e clique com o <b>botão direito</b> em qualquer um para editar as características ali mesmo — inclusive o circuito e o quadro de cada ponto, ou criar um circuito ou quadro novo. Tudo realimenta o projeto: etapas 02 e 04, cálculos, comprimentos, plantas e diagramas.</p>
 ${PIP?`<div class="block"><p class="note">O editor está aberto numa janela flutuante. <button class="btn small" type="button" id="edPipX">Trazer de volta</button></p></div>`:editorPainel()}${nav()}`;
 function edAtualizar(tudo){const D=edDoc(),set=(k,h)=>{const el=D.querySelector(`[data-live="${k}"]`);if(el)el.innerHTML=h;};set("editor",editorSVG());if(tudo){set("edtab",editorTabela());set("edbarra",editorBarra());set("edopc",editorOpcoes());const d=D.getElementById("edDica");if(d)d.textContent=ED_DICA[ED_TOOL];}}
+function edVista(){return ED_VIEW||(ED_FULL?{...ED_FULL}:null);}
+let ED_ZT=null;
+function edAplicaVista(redes=true){const sv=edEl("edSvg");if(!sv||!ED_FULL)return;if(redes){clearTimeout(ED_ZT);ED_ZT=setTimeout(()=>{if(!ED_PAN&&!EDT&&!ED_NOVO)edAtualizar(false);},140);}const x1=+sv.dataset.x1,y2=+sv.dataset.y2,v=edVista();
+  sv.setAttribute("viewBox",`${(v.x-x1).toFixed(3)} ${(y2-v.yt).toFixed(3)} ${v.w.toFixed(3)} ${v.h.toFixed(3)}`);const z=edEl("edZoomN");if(z)z.textContent=`${Math.round(ED_FULL.w/v.w*100)}%`;}
+function edZoom(fat,c){const v=edVista();if(!v)return;const F=ED_FULL;let w=v.w/fat,h=v.h/fat;
+  if(w>=F.w*1.0001&&fat<1){ED_VIEW=null;return edAplicaVista();}
+  const mn=Math.min(2,F.w),k=Math.max(mn/w,1);w*=k;h*=k;if(w>=F.w&&h>=F.h){ED_VIEW=null;return edAplicaVista();}
+  c=c||[v.x+v.w/2,v.yt-v.h/2];ED_VIEW={x:c[0]-(c[0]-v.x)*w/v.w,yt:c[1]+(v.yt-c[1])*h/v.h,w,h};edAplicaVista();}
+function edZoomArea(a,b){const w=Math.abs(b[0]-a[0]),h=Math.abs(b[1]-a[1]);if(w<0.5||h<0.5){edZoom(2,a);return;}
+  const mn=Math.min(2,ED_FULL.w),cx=(a[0]+b[0])/2,cy=(a[1]+b[1])/2,W=Math.max(w,mn),H=Math.max(h,mn*h/w);
+  ED_VIEW={x:cx-W/2,yt:cy+H/2,w:W,h:H};if(W>=ED_FULL.w&&H>=ED_FULL.h)ED_VIEW=null;edAplicaVista();}
+function edAjustar(){ED_VIEW=null;edAplicaVista();}
+function edRoda(ev){const D=ev.target.ownerDocument;if(D!==edDoc()||!ev.target.closest||!ev.target.closest("#edSvg"))return;ev.preventDefault();edZoom(ev.deltaY<0?1.25:0.8,edPt(ev));}
 function edPt(ev){const sv=edEl("edSvg");const p=sv.createSVGPoint();p.x=ev.clientX;p.y=ev.clientY;const q=p.matrixTransform(sv.getScreenCTM().inverse());return [q.x+(+sv.dataset.x1),(+sv.dataset.y2)-q.y];}
 // ---- janela flutuante (Document Picture-in-Picture) com alternativa de painel sobreposto
 async function edAbrirPip(){if(!("documentPictureInPicture" in window)){ED_FLOAT=true;render(true);return toast("Este navegador não abre janelas flutuantes fora da página: o editor foi expandido sobre a página.");}
@@ -1651,6 +1673,8 @@ function edCtxAplicar(f){const tp=f.dataset.tp,i=+f.dataset.i,c=+f.dataset.c,v=n
 function edCtxFechar(){const b=edEl("edCtx");if(b){b.hidden=true;b.innerHTML="";}}
 // ---- eventos (na página e na janela flutuante)
 function edDown(ev){const D=ev.target.ownerDocument;if(D!==edDoc()||!ev.target.closest||!ev.target.closest("#edSvg"))return;if(ev.button===2)return;edCtxFechar();
+  if(ev.button===1||ED_TOOL==="mao"){ev.preventDefault();const sv=edEl("edSvg"),m=sv.getScreenCTM();ED_PAN={sx:ev.clientX,sy:ev.clientY,v:{...edVista()},k:m.a};return;}
+  if(ED_TOOL==="zoom"){ev.preventDefault();ED_NOVO=edPt(ev);ED_NOVO.zoom=true;return;}
   const g0=ev.target.closest("[data-drag],[data-pt]");
   if(ED_TOOL==="del"){ev.preventDefault();if(g0)edApagar(g0);return;}
   if(ED_TOOL==="amb"){ev.preventDefault();ED_NOVO=edPt(ev);return;}
@@ -1670,7 +1694,8 @@ function edDown(ev){const D=ev.target.ownerDocument;if(D!==edDoc()||!ev.target.c
   if(tp==="q"){const r=P.quad[i];EDT.o={x:r.x,y:r.y};}
   if(tp==="maq"||tp==="tue"){const f=P.amb.flatMap(r=>r.fix).find(z=>z.o.i===EDT.c);EDT.o={x:f.p[0],y:f.p[1]};}
   if(tp==="int"){const it=P.amb.flatMap(r=>r.inters).find(z=>z.c===EDT.c+1);EDT.o={x:it.p[0],y:it.p[1]};}}
-function edMove(ev){if(ev.target.ownerDocument!==edDoc()&&!EDT&&!ED_NOVO)return;
+function edMove(ev){if(ED_PAN){const v=ED_PAN.v,dx=(ev.clientX-ED_PAN.sx)/ED_PAN.k,dy=(ev.clientY-ED_PAN.sy)/ED_PAN.k;ED_VIEW={x:v.x-dx,yt:v.yt+dy,w:v.w,h:v.h};edAplicaVista(false);return;}
+  if(ev.target.ownerDocument!==edDoc()&&!EDT&&!ED_NOVO)return;
   if(ED_NOVO&&edEl("edSvg")){const [x,y]=edPt(ev),pr=edEl("edPrev"),sv=edEl("edSvg"),x1=+sv.dataset.x1,y2=+sv.dataset.y2;
     pr.setAttribute("x",Math.min(x,ED_NOVO[0])-x1);pr.setAttribute("y",y2-Math.max(y,ED_NOVO[1]));pr.setAttribute("width",Math.abs(x-ED_NOVO[0]));pr.setAttribute("height",Math.abs(y-ED_NOVO[1]));return;}
   if(!EDT)return;const [x,y]=edPt(ev),dx=x-EDT.p0[0],dy=y-EDT.p0[1],sn=v=>Math.round(v*2)/2;
@@ -1691,6 +1716,8 @@ function edTracado(E_,d){const {t,a,b}=E_.ch,hz=t==="h",off=p=>hz?[p[0],p[1]+d]:
   const g=E_.gp,da=Math.abs(hz?g[0]-a[0]:g[1]-a[1]),db=Math.abs(hz?g[0]-b[0]:g[1]-b[1]),fixo=da<=db?b:a,movel=da<=db?a:b;
   return [fixo,g,off(g),off(movel),movel];}
 function edUp(ev){
+  if(ED_PAN){ED_PAN=null;return;}
+  if(ED_NOVO&&ED_NOVO.zoom){const a0=ED_NOVO;ED_NOVO=null;const pr=edEl("edPrev");if(pr){pr.setAttribute("width",0);pr.setAttribute("height",0);}if(!edEl("edSvg"))return;edZoomArea(a0,edPt(ev));return;}
   if(ED_NOVO){const a0=ED_NOVO;ED_NOVO=null;if(!edEl("edSvg"))return;const [x,y]=edPt(ev),sn=v=>Math.round(v*2)/2,X1=sn(Math.min(x,a0[0])),Y1=sn(Math.min(y,a0[1])),L=sn(Math.abs(x-a0[0])),W=sn(Math.abs(y-a0[1]));
     if(L<1||W<1){edAtualizar(false);return edToast("Arraste para desenhar um ambiente de pelo menos 1 × 1 m.");}
     edSnap();const n=S.ambientes.length+1;S.ambientes.push({id:`amb-${Date.now()}`,nome:`Ambiente ${n}`,comprimento:L,largura:W,altura:3,lux:300,lm:4000,w:40,uf:0.6,mf:0.8,espTomadas:5,espLum:1.5,infl:"seco",zona:"",saidas:1,x:X1,y:Y1});
@@ -1707,6 +1734,7 @@ function edClick(ev){const sm=ev.target.closest&&ev.target.closest("#edTabD > su
   if(b.dataset.edtool){ED_TOOL=b.dataset.edtool;edAtualizar(true);return;}
   const id=b.id||"";if(!id&&!b.dataset.edrow)return;
   if(id==="edUndo"){const j=ED_UNDO.pop();if(j){S=normalizar(JSON.parse(j));calc();persist();soft();edAtualizar(true);edRender();edToast("Alteração desfeita.");}return;}
+  if(id==="edZin"){edZoom(1.5);return;}if(id==="edZout"){edZoom(1/1.5);return;}if(id==="edZfit"){edAjustar();return;}
   if(id==="edAtu"||id==="edAtuB"){const n=(S.viasNovas||[]).length;S.viasNovas=[];edSnap();calc();const m=aplicarDistancias();persist();soft();edAtualizar(true);edRender();edToast(`Desenho atualizado${n?`: ${n} traçado(s) confirmado(s)`:""}${m?`, ${m} comprimento(s) recalculado(s)`:""}.`);return;}
   if(id==="edMed"){calc();edAtualizar(true);edToast("Medições atualizadas pelo desenho.");return;}
   if(id==="edDist"){const d=edEl("edTabD");if(d){d.open=true;ED_TABAB=true;d.scrollIntoView({block:"nearest"});}return;}
@@ -1726,7 +1754,9 @@ function edTecla(ev){if(ev.key==="Escape"){edCtxFechar();if(ED_FLOAT&&!PIP){ED_F
 // duplo clique numa planta (croqui da etapa 02 ou outra prévia marcada com data-abre-editor) → editor dos desenhos
 document.addEventListener("dblclick",ev=>{const a=ev.target.closest&&ev.target.closest("[data-abre-editor]");if(!a||ev.target.closest("#edSvg"))return;ev.preventDefault();
   const i=STEPS.findIndex(x=>x.k==="edit");if(i<0)return;if(PIP){PIP.focus&&PIP.focus();return;}cur=i;render();try{localStorage.setItem(LSKEY+"-step",cur);}catch(_){}toast("Editor dos desenhos aberto.");});
-function edLigar(D){D.addEventListener("pointerdown",edDown);D.addEventListener("pointermove",edMove);D.addEventListener("pointerup",edUp);D.addEventListener("contextmenu",edCtx);D.addEventListener("click",edClick);D.addEventListener("submit",edSubmit);D.addEventListener("change",edChange);D.addEventListener("keydown",edTecla);}
+function edLigar(D){D.addEventListener("pointerdown",edDown);D.addEventListener("pointermove",edMove);D.addEventListener("pointerup",edUp);D.addEventListener("contextmenu",edCtx);D.addEventListener("click",edClick);D.addEventListener("submit",edSubmit);D.addEventListener("change",edChange);D.addEventListener("keydown",edTecla);D.addEventListener("wheel",edRoda,{passive:false});D.addEventListener("mousedown",ev=>{if(ev.button===1&&ev.target.closest&&ev.target.closest("#edSvg"))ev.preventDefault();});
+  D.addEventListener("keydown",ev=>{if(!edEl("edSvg")||/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName)||ev.ctrlKey||ev.metaKey||ev.altKey)return;
+    if(ev.key==="+"||ev.key==="="){ev.preventDefault();edZoom(1.5);}else if(ev.key==="-"){ev.preventDefault();edZoom(1/1.5);}else if(ev.key==="0"){ev.preventDefault();edAjustar();}});}
 edLigar(document);
 
 /* ============================================================
