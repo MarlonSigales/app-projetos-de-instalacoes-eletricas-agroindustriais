@@ -161,7 +161,12 @@ function siglaQuadros(){let n=0;S.quadros.forEach((q,j)=>{if(j===0)return;const 
 function salasInternas(a){if(typeof posAmbientes!=="function"||!S.ambientes||S.ambientes.length<2)return [];const pos=posAmbientes(),me=pos.find(r=>r.a===a);if(!me||!(me.L>0&&me.W>0))return [];const t=0.05;
   const den=(i,o)=>i.x>=o.x-t&&i.y>=o.y-t&&i.x+i.L<=o.x+o.L+t&&i.y+i.W<=o.y+o.W+t&&i.L*i.W<o.L*o.W-1e-6;
   const ins=pos.filter(r=>r!==me&&r.L>0&&r.W>0&&den(r,me));
-  return ins.filter(r=>!ins.some(o=>o!==r&&den(r,o))).map(r=>({a:r.a,x:r.x-me.x,y:r.y-me.y,L:r.L,W:r.W}));}
+  const out=ins.filter(r=>!ins.some(o=>o!==r&&den(r,o))).map(r=>({a:r.a,x:r.x-me.x,y:r.y-me.y,L:r.L,W:r.W}));
+  // sobreposição parcial (só um canto/trecho em comum): a área comum pertence à sala menor e sai da maior
+  pos.forEach(r=>{if(r===me||!(r.L>0&&r.W>0)||den(r,me)||den(me,r)||r.L*r.W>=me.L*me.W-1e-6)return;
+    const x0=Math.max(me.x,r.x),x1=Math.min(me.x+me.L,r.x+r.L),y0=Math.max(me.y,r.y),y1=Math.min(me.y+me.W,r.y+r.W);
+    if(x1-x0>t&&y1-y0>t)out.push({a:r.a,x:x0-me.x,y:y0-me.y,L:x1-x0,W:y1-y0,parcial:true});});
+  return out;}
 function areaTxt(c){return c.furos&&c.furos.length?`${fmt0(c.area)} m² <small title="Área do ambiente ${fmt0(c.areaBruta)} m² menos as salas internas: ${esc(c.furos.map(f=>f.a.nome).join(", "))}">(útil; −${esc(c.furos.map(f=>f.a.nome).join(", "))})</small>`:`${fmt0(c.area)} m²`;}
 function calcularAmbiente(a){
   const L=Math.max(0,+a.comprimento||0),W=Math.max(0,+a.largura||0),H=Math.max(0,+a.altura||0);
@@ -1764,14 +1769,31 @@ function edDeslocaAmb(i,dx,dy){const pos=posAmbientes(),me=pos[i];if(!me)return;
   pos.forEach(r=>{if(r!==me&&r.x>=me.x-t&&r.y>=me.y-t&&r.x+r.L<=me.x+me.L+t&&r.y+r.W<=me.y+me.W+t&&r.L*r.W<me.L*me.W){r.a.x=r2_(r.x+dx);r.a.y=r2_(r.y+dy);}});
   me.a.x=r2_(me.x+dx);me.a.y=r2_(me.y+dy);}
 // a sala menor sempre fica dentro da maior: sobreposição parcial → a menor é trazida para dentro da maior
-function conterSalas(i){const pos=posAmbientes(),me=pos[i];if(!me||!(me.L>0&&me.W>0))return null;const ar=r=>r.L*r.W,e=0.01;
+function conterSalas(i,op={}){const pos=posAmbientes(),me=pos[i];if(!me||!(me.L>0&&me.W>0))return null;const ar=r=>r.L*r.W,e=0.01;
+  const cIn=(p,q)=>{const cx=p.x+p.L/2,cy=p.y+p.W/2;return cx>q.x+e&&cx<q.x+q.L-e&&cy>q.y+e&&cy<q.y+q.W-e;}; // centro de p dentro de q
   const ov=(p,q)=>Math.max(0,Math.min(p.x+p.L,q.x+q.L)-Math.max(p.x,q.x))*Math.max(0,Math.min(p.y+p.W,q.y+q.W)-Math.max(p.y,q.y));
   const den=(p,q)=>p.x>=q.x-e&&p.y>=q.y-e&&p.x+p.L<=q.x+q.L+e&&p.y+p.W<=q.y+q.W+e;const cl=(v,a,b)=>Math.min(Math.max(v,a),b);const msgs=[];
   const traz=(pi,B)=>{const pr=pos[pi];if(pr.L>B.L+e||pr.W>B.W+e){msgs.push(`${pr.a.nome} (${fmt(pr.L,1)} × ${fmt(pr.W,1)} m) não cabe dentro de ${B.a.nome}: ajuste as medidas`);return;}
     const nx=cl(pr.x,B.x,B.x+B.L-pr.L),ny=cl(pr.y,B.y,B.y+B.W-pr.W);if(Math.abs(nx-pr.x)+Math.abs(ny-pr.y)>1e-6){edDeslocaAmb(pi,nx-pr.x,ny-pr.y);msgs.push(`${pr.a.nome} colocado dentro de ${B.a.nome}`);}};
-  const mai=pos.filter(r=>r!==me&&r.L>0&&r.W>0&&ar(r)>ar(me)+e&&ov(me,r)>e&&!den(me,r)).sort((p,q)=>ov(me,q)-ov(me,p))[0];
-  if(mai)traz(i,mai);else pos.forEach((r,j)=>{if(r!==me&&r.L>0&&r.W>0&&ar(r)<ar(me)-e&&ov(me,r)>e&&!den(r,me))traz(j,me);});
+  // só vai para dentro quando o centro da sala menor cai dentro da maior; canto ou trecho sobreposto fica onde foi solto
+  const mai=pos.filter(r=>r!==me&&r.L>0&&r.W>0&&ar(r)>ar(me)+e&&ov(me,r)>e&&!den(me,r)&&cIn(me,r)).sort((p,q)=>ov(me,q)-ov(me,p))[0];
+  if(mai)traz(i,mai);else pos.forEach((r,j)=>{if(r!==me&&r.L>0&&r.W>0&&ar(r)<ar(me)-e&&ov(me,r)>e&&!den(r,me)&&cIn(r,me))traz(j,me);});
+  if(!msgs.length&&op.alinhar){const m=alinharParedes(i,op.tp||"amb");if(m)msgs.push(m);}
+  const p2=posAmbientes(),me2=p2[i],parc=p2.filter(r=>r!==me2&&r.L>0&&r.W>0&&ov(me2,r)>e&&!den(me2,r)&&!den(r,me2));
+  if(parc.length)msgs.push(`${me2.a.nome} sobreposto parcialmente a ${parc.map(r=>r.a.nome).join(", ")}: a área em comum fica com a sala menor`);
   return msgs.length?msgs.join("; ")+".":null;}
+// alinha as paredes da sala movida às paredes próximas (até 0,6 m) das salas vizinhas, sem tirá-la do lugar onde foi solta
+function alinharParedes(i,tp){const pos=posAmbientes(),me=pos[i];if(!me)return null;const tol=0.6,e=0.01;let bx=null,by=null;
+  const cand=(m,v,B)=>Math.abs(v)<=tol&&Math.abs(v)>e&&(!m||Math.abs(v)<Math.abs(m.v))?{v,B}:m;
+  pos.forEach(B=>{if(B===me||!(B.L>0&&B.W>0))return;
+    const ovY=me.y<B.y+B.W+tol&&me.y+me.W>B.y-tol,ovX=me.x<B.x+B.L+tol&&me.x+me.L>B.x-tol;
+    const xs=[B.x,B.x+B.L],ys=[B.y,B.y+B.W];
+    if(ovY)xs.forEach(w=>{if(tp==="amb")bx=cand(bx,w-me.x,B);bx=cand(bx,w-(me.x+me.L),B);});
+    if(ovX)ys.forEach(w=>{if(tp==="amb")by=cand(by,w-me.y,B);by=cand(by,w-(me.y+me.W),B);});});
+  if(!bx&&!by)return null;
+  if(tp==="amb")edDeslocaAmb(i,bx?bx.v:0,by?by.v:0);
+  else{const a=me.a;if(bx&&me.L+bx.v>=1)a.comprimento=r2_(me.L+bx.v);if(by&&me.W+by.v>=1)a.largura=r2_(me.W+by.v);}
+  return `${me.a.nome} com paredes alinhadas a ${[...new Set([bx,by].filter(Boolean).map(z=>z.B.a.nome))].join(" e ")}`;}
 // seleção + setas: 10 cm por toque (Shift: 1 m)
 function edSelDe(g){if(!g||!g.dataset.drag)return null;const d=g.dataset,tp=d.drag;
   if(tp==="amb"||tp==="res"||tp==="q"||tp==="ab")return {tp,i:+d.i};if(tp==="maq"||tp==="tue"||tp==="int")return {tp,c:+d.c};if(tp==="ent")return {tp};return null;}
@@ -1809,7 +1831,7 @@ function edUp(ev){
     return edFim(E_.tp==="dob"?`Eletroduto dobrado (${n} ligação(ões)); continua ligado aos mesmos pontos e as distâncias foram recalculadas.`:`Eletroduto movido (${n} ligação(ões)); continua ligado aos mesmos pontos e as distâncias foram recalculadas.`);}
   if(!EDT)return;const tp=EDT.tp,i=EDT.i,mv=EDT.mv;clearTimeout(EDT.tm);EDT=null;
   if(!mv){ED_UNDO.pop();return;}
-  if(tp==="amb"||tp==="res"){const m=conterSalas(i);if(m)edToast(m);}
+  if(tp==="amb"||tp==="res"){const m=conterSalas(i,{alinhar:true,tp});if(m)edToast(m);}
   if(tp==="q"){const P=layoutPlanta(),r=P.quad[i],w_=r&&paredeMaisProxima(P,r.x,r.y);if(w_){r.q.x=Math.round(w_.x*100)/100;r.q.y=Math.round(w_.y*100)/100;}}
   if(S.par.distAuto){calc();const n=aplicarDistancias();if(n)edToast(`${n} comprimento(s) atualizado(s) pelo desenho.`);}
   persist();soft();edAtualizar(true);}
