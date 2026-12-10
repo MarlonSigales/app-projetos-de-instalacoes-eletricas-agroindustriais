@@ -2423,7 +2423,11 @@ function exportarDXF(){
    ============================================================ */
 const WIN=new Set("€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ");
 function pt(s){s=String(s??"").replace(/≤/g,"<=").replace(/≥/g,">=").replace(/Δ/g,"dV").replace(/√3/g,"raiz(3)").replace(/√/g,"raiz").replace(/Ω/g,"ohm").replace(/ρ/g,"rho").replace(/≈/g,"~").replace(/η/g,"rend.").replace(/φ/g,"phi").replace(/→/g,"->").replace(/←/g,"<-").replace(/✕/g,"x").replace(/−/g,"-").replace(/⁻¹/g,"^-1").replace(/⁻⁵/g,"^-5").replace(/⁻⁶/g,"^-6").replace(/ | /g," ");
-  let o="";for(const ch of s){const c=ch.codePointAt(0);o+=(c<256||WIN.has(ch))?ch:"?";}return o;}
+  // WinAnsi (fontes padrão do PDF) não codifica caracteres de controle: tabulação vira espaço, \r vira quebra de linha, os demais saem
+  s=s.replace(/\r\n?/g,"\n").replace(/[\t\v\f]/g," ").replace(/[\u2028\u2029]/g,"\n");
+  let o="";for(const ch of s){const c=ch.codePointAt(0);if(c===10||(c>=32&&c<127)||(c>=160&&c<256)||WIN.has(ch))o+=ch;else if(c<32||(c>=127&&c<160))continue;else o+="?";}return o;}
+// uma linha só (para drawText direto): quebras viram espaço
+function pt1(s){return pt(s).replace(/\n+/g," ");}
 async function gerarPDF(){
   const prog=document.getElementById("pdfProg"),msg=document.getElementById("pdfMsg");
   const setP=(x,m)=>{prog.hidden=false;prog.firstElementChild.style.width=(x*100)+"%";if(m){msg.hidden=false;msg.className="note";msg.textContent=m;}};
@@ -2443,8 +2447,8 @@ async function gerarPDF(){
   function wrap(t,font,size,maxW){const out=[];for(const para of pt(t).split("\n")){let line="";for(const w of para.split(/ +/)){const tst=line?line+" "+w:w;if(font.widthOfTextAtSize(tst,size)>maxW&&line){out.push(line);line=w;}else line=tst;}out.push(line);}return out;}
   function ensure(h,land){if(y-h<M+24)newPage(land??(W>H));}
   function text(t,{size=10,font=F,color=INK,x=M,maxW=W-2*M,gap=4,lead=1.35}={}){const ls=wrap(t,font,size,maxW);for(const l of ls){ensure(size*lead);pg.drawText(l,{x,y:y-size,size,font,color});y-=size*lead;}y-=gap;}
-  function h1(t,land=false){newPage(land,t);pg.drawText(pt(t),{x:M,y:y-18,size:18,font:FB,color:INK});y-=26;pg.drawRectangle({x:M,y:y,width:W-2*M,height:1.5,color:ACC});y-=14;}
-  function h2(t){ensure(40);y-=4;pg.drawText(pt(t),{x:M,y:y-12,size:12,font:FB,color:ACC});y-=20;}
+  function h1(t,land=false){newPage(land,t);pg.drawText(pt1(t),{x:M,y:y-18,size:18,font:FB,color:INK});y-=26;pg.drawRectangle({x:M,y:y,width:W-2*M,height:1.5,color:ACC});y-=14;}
+  function h2(t){ensure(40);y-=4;pg.drawText(pt1(t),{x:M,y:y-12,size:12,font:FB,color:ACC});y-=20;}
   function table(cols,rows,{size=7.5,land=W>H}={}){
     const tw=W-2*M;const ws=cols.map(c=>c.w*tw);const pad=3,lead=size*1.25;
     const drawHead=()=>{const hl=cols.map((c,i)=>wrap(c.h,FB,size,ws[i]-2*pad));const hh=Math.max(...hl.map(l=>l.length))*lead+2*pad;ensure(hh+lead*2,land);pg.drawRectangle({x:M,y:y-hh,width:tw,height:hh,color:BG});let x=M;hl.forEach((ls,i)=>{ls.forEach((l,j)=>{const tw2=FB.widthOfTextAtSize(l,size);const xx=cols[i].a==="r"?x+ws[i]-pad-tw2:x+pad;pg.drawText(l,{x:xx,y:y-pad-size-(j*lead),size,font:FB,color:MUT});});x+=ws[i];});y-=hh;};
@@ -2463,7 +2467,7 @@ async function gerarPDF(){
     if(!cats.length)return;ensure(h+70);nFig++;text(`Figura ${nFig} — ${titulo}`,{size:9.5,font:FB,gap:4});
     const LIMC=rgb(0.82,0.08,0.08),x0=M+34,x1=W-M-6,yt=y-8,yb=yt-h,vals=series.flatMap(s=>s.v.map(v=>+v||0)),max=Math.max(1e-9,lim||0,...vals)*1.15;
     for(let k=0;k<=4;k++){const yy=yb+(yt-yb)*k/4,v=max*k/4,t=pt(fmt(v,v<10?(v<1?2:1):0));pg.drawLine({start:{x:x0,y:yy},end:{x:x1,y:yy},thickness:0.3,color:LN});pg.drawText(t,{x:x0-4-F.widthOfTextAtSize(t,6.5),y:yy-2,size:6.5,font:F,color:MUT});}
-    pg.drawText(pt(un),{x:M,y:yt+4,size:6.5,font:FB,color:MUT});
+    pg.drawText(pt1(un),{x:M,y:yt+4,size:6.5,font:FB,color:MUT});
     const gw=(x1-x0)/cats.length,bw=Math.min(30,gw*0.78/series.length),rot=series.length*cats.length<=30,fl=Math.max(5,Math.min(6.5,gw/4));
     cats.forEach((c,i)=>{const gx=x0+gw*i+(gw-bw*series.length)/2;
       series.forEach((s,j)=>{const v=+s.v[i]||0,bh=(yt-yb)*v/max;pg.drawRectangle({x:gx+j*bw,y:yb,width:Math.max(1,bw-1.5),height:Math.max(0,bh),color:(s.cores&&s.cores[i])||s.cor});
@@ -2515,13 +2519,13 @@ async function gerarPDF(){
     // 9 alertas
     if(R.issues.length){ensure(60);text("Alertas e observações da verificação automática",{size:9.5,font:FB,gap:4});R.issues.forEach(t=>text("• "+t,{size:8.5,gap:2}));y-=6;}
   }
-  function pendencia(titulo,desc){newPage(false,titulo);pg.drawText(pt(titulo),{x:M,y:y-18,size:18,font:FB,color:INK});y-=40;pg.drawRectangle({x:M,y:y-70,width:W-2*M,height:70,borderColor:rgb(0.6,0.36,0),borderWidth:1.2,color:rgb(0.97,0.92,0.84)});pg.drawText(pt("DOCUMENTO PENDENTE"),{x:M+14,y:y-26,size:12,font:FB,color:rgb(0.6,0.36,0)});pg.drawText(pt(desc),{x:M+14,y:y-46,size:9.5,font:F,color:INK});}
+  function pendencia(titulo,desc){newPage(false,titulo);pg.drawText(pt1(titulo),{x:M,y:y-18,size:18,font:FB,color:INK});y-=40;pg.drawRectangle({x:M,y:y-70,width:W-2*M,height:70,borderColor:rgb(0.6,0.36,0),borderWidth:1.2,color:rgb(0.97,0.92,0.84)});pg.drawText(pt1("DOCUMENTO PENDENTE"),{x:M+14,y:y-26,size:12,font:FB,color:rgb(0.6,0.36,0)});pg.drawText(pt1(desc),{x:M+14,y:y-46,size:9.5,font:F,color:INK});}
   const id=S.id,sys=R.sys,p=S.par;
 
   // CAPA — mesmas cores das capas de seção: verde, faixa âmbar e creme
   const CO=await doc.embedFont(StandardFonts.Courier);
   const CV=rgb(0.059,0.239,0.18),CA=rgb(0.949,0.698,0.2),CC=rgb(0.957,0.937,0.886),CS=rgb(0.624,0.769,0.702),CD=rgb(0.114,0.353,0.271);
-  const dT=(pp,s,x,y,size,font,color)=>pp.drawText(pt(s),{x,y,size,font,color});
+  const dT=(pp,s,x,y,size,font,color)=>pp.drawText(pt1(s),{x,y,size,font,color});
   const dTC=(pp,s,cx,y,size,font,color)=>{const t=pt(s);pp.drawText(t,{x:cx-font.widthOfTextAtSize(t,size)/2,y,size,font,color});};
   const dTR=(pp,s,xr,y,size,font,color)=>{const t=pt(s);pp.drawText(t,{x:xr-font.widthOfTextAtSize(t,size),y,size,font,color});};
   const aneis=(pp,cx,cy,rs)=>rs.forEach(r=>pp.drawCircle({x:cx,y:cy,size:r,borderColor:CD,borderWidth:0.8}));
@@ -2539,23 +2543,23 @@ async function gerarPDF(){
     // escopo
     yy-=14;let cx=X;[["INSTALAÇÕES ELÉTRICAS","NBR 5410"],S.projetos.luminotecnico&&["LUMINOTÉCNICO","NBR ISO/CIE 8995-1"],S.projetos.spda&&["SPDA","NBR 5419"]].filter(Boolean).forEach(([a,n])=>{
       const t=pt(a),w1=FB.widthOfTextAtSize(t,8),w2=CO.widthOfTextAtSize(pt(n),7),cw=w1+w2+26;
-      pg.drawRectangle({x:cx,y:yy-7,width:cw,height:20,borderColor:CA,borderWidth:0.9});pg.drawText(t,{x:cx+8,y:yy,size:8,font:FB,color:CC});pg.drawText(pt(n),{x:cx+18+w1,y:yy,size:7,font:CO,color:CA});cx+=cw+8;});
+      pg.drawRectangle({x:cx,y:yy-7,width:cw,height:20,borderColor:CA,borderWidth:0.9});pg.drawText(t,{x:cx+8,y:yy,size:8,font:FB,color:CC});pg.drawText(pt1(n),{x:cx+18+w1,y:yy,size:7,font:CO,color:CA});cx+=cw+8;});
     // números-chave
     yy-=40;const fh=66,cw=(XR-X)/4,nSub=R.quadros.filter(q=>q.nivel>1).length;
     pg.drawLine({start:{x:X,y:yy},end:{x:XR,y:yy},thickness:0.6,color:CD});pg.drawLine({start:{x:X,y:yy-fh},end:{x:XR,y:yy-fh},thickness:0.6,color:CD});
     [[fmt(R.inst,2),"kW","CARGA INSTALADA"],[fmt(R.ent.S,2),"kVA","DEMANDA C/ RESERVA"],[String(S.quadros.length),nSub?`(${nSub} sub)`:"","QUADROS"],[String(R.out.length),"","CIRCUITOS"]].forEach(([v,u,l],k)=>{
       const x0=X+k*cw+(k?14:0);if(k)pg.drawLine({start:{x:X+k*cw,y:yy-10},end:{x:X+k*cw,y:yy-fh+10},thickness:0.6,color:CD});
-      pg.drawText(pt(v),{x:x0,y:yy-36,size:22,font:FB,color:CC});if(u)pg.drawText(pt(u),{x:x0+FB.widthOfTextAtSize(pt(v),22)+4,y:yy-36,size:9,font:F,color:CS});
-      pg.drawText(pt(l),{x:x0,y:yy-54,size:7,font:CO,color:CA});});
+      pg.drawText(pt1(v),{x:x0,y:yy-36,size:22,font:FB,color:CC});if(u)pg.drawText(pt1(u),{x:x0+FB.widthOfTextAtSize(pt(v),22)+4,y:yy-36,size:9,font:F,color:CS});
+      pg.drawText(pt1(l),{x:x0,y:yy-54,size:7,font:CO,color:CA});});
     // dados do projeto em duas colunas
     yy-=fh+22;const gw=(XR-X-24)/2;
-    const col=(x,rows)=>{let y2=yy;rows.forEach(([l,v])=>{pg.drawText(pt(l),{x,y:y2,size:6.5,font:CO,color:CS});const vl=wrap(v||"—",F,9.5,gw).slice(0,2);vl.forEach((t,j)=>pg.drawText(t,{x,y:y2-13-j*12,size:9.5,font:F,color:CC}));y2-=13+vl.length*12+7;pg.drawLine({start:{x,y:y2+4},end:{x:x+gw,y:y2+4},thickness:0.4,color:CD});y2-=6;});};
+    const col=(x,rows)=>{let y2=yy;rows.forEach(([l,v])=>{pg.drawText(pt1(l),{x,y:y2,size:6.5,font:CO,color:CS});const vl=wrap(v||"—",F,9.5,gw).slice(0,2);vl.forEach((t,j)=>pg.drawText(t,{x,y:y2-13-j*12,size:9.5,font:F,color:CC}));y2-=13+vl.length*12+7;pg.drawLine({start:{x,y:y2+4},end:{x:x+gw,y:y2+4},thickness:0.4,color:CD});y2-=6;});};
     col(X,[["CLIENTE / PROPRIETÁRIO",id.cliente],["LOCALIZAÇÃO",[id.local,id.municipio].filter(Boolean).join(" — ")],["UNIDADE CONSUMIDORA",id.uc],["DISTRIBUIDORA",id.distribuidora],["CLASSIFICAÇÃO (REN ANEEL 1.000/2021)",`${R.cls.classeT} / ${R.cls.subclasse} — Grupo ${R.cls.grupo}, subgrupo ${R.cls.sub}`]]);
     col(X+gw+24,[["ALIMENTAÇÃO",sys.nome],["ATENDIMENTO",S.forn.atend==="MT"?`Tensão primária ${fmt(+S.forn.tensaoPrim,1)} kV — ${R.cls.modalidade}`:`Tensão secundária — ${R.cls.modalidade}`],["ESQUEMA DE ATERRAMENTO",ATERR[S.forn.aterr]],["AMBIENTES",`${S.ambientes.length} ambiente(s), ${fmt0(S.ambientes.reduce((a,x)=>a+calcularAmbiente(x).area,0))} m²`],["ART",id.art||"a emitir"]]);
     // rodapé creme: responsabilidade técnica
     const fb=128,rw=(XR-X)/3;pg.drawRectangle({x:0,y:0,width:W,height:fb,color:CC});
     [["RESPONSÁVEL TÉCNICO",id.rt||"—",`CREA ${id.crea||"—"}`],["PROJETISTA",id.projetista||id.rt||"—",""],["EMISSÃO",dataLonga,`Revisão ${(S.revisoes.at(-1)||{}).rev||"00"}`]].forEach(([l,v,s2],k)=>{const x=X+k*rw;
-      pg.drawText(pt(l),{x,y:fb-32,size:6.5,font:CO,color:CD});wrap(v,FB,10.5,rw-14).slice(0,2).forEach((t,j)=>pg.drawText(t,{x,y:fb-48-j*13,size:10.5,font:FB,color:CV}));if(s2)pg.drawText(pt(s2),{x,y:fb-78,size:8.5,font:F,color:CD});});
+      pg.drawText(pt1(l),{x,y:fb-32,size:6.5,font:CO,color:CD});wrap(v,FB,10.5,rw-14).slice(0,2).forEach((t,j)=>pg.drawText(t,{x,y:fb-48-j*13,size:10.5,font:FB,color:CV}));if(s2)pg.drawText(pt1(s2),{x,y:fb-78,size:8.5,font:F,color:CD});});
     pg.drawLine({start:{x:X,y:30},end:{x:XR,y:30},thickness:0.5,color:CS});
     dT(pg,"DOCUMENTO TÉCNICO  ·  CONFERIR PREMISSAS, PRANCHAS E DADOS DE CAMPO",X,16,7,CO,CD);
     pg.drawRectangle({x:0,y:0,width:22,height:H,color:CA});}
@@ -2565,12 +2569,12 @@ async function gerarPDF(){
   const simOn=S.par.simular!==false;
   const RED=rgb(0.82,0.08,0.08),RSOFT=rgb(0.99,0.9,0.9),GR=rgb(0.45,0.5,0.48),LG=rgb(0.93,0.95,0.94);
   const A3L=[1190.55,841.89];
-  const T=(pp,str,x,y,size=8,font=F,color=INK)=>pp.drawText(pt(str),{x,y,size,font,color});
-  const TC=(pp,str,cx,y,size=8,font=F,color=INK)=>{const t=pt(str);pp.drawText(t,{x:cx-font.widthOfTextAtSize(t,size)/2,y,size,font,color});};
+  const T=(pp,str,x,y,size=8,font=F,color=INK)=>pp.drawText(pt1(str),{x,y,size,font,color});
+  const TC=(pp,str,cx,y,size=8,font=F,color=INK)=>{const t=pt1(str);pp.drawText(t,{x:cx-font.widthOfTextAtSize(t,size)/2,y,size,font,color});};
   // rótulos sem sobreposição: cada folha de desenho guarda as áreas ocupadas; o rótulo procura a posição livre mais próxima
   let OC=[];const ocAdd=(x1,y1,x2,y2)=>OC.push([x1,y1,x2,y2]),ocCol=(b)=>OC.some(o=>b[0]<o[2]&&o[0]<b[2]&&b[1]<o[3]&&o[1]<b[3]);
   const ocArea=b=>OC.reduce((a,o)=>a+Math.max(0,Math.min(b[2],o[2])-Math.max(b[0],o[0]))*Math.max(0,Math.min(b[3],o[3])-Math.max(b[1],o[1])),0);
-  const TL=(pp,str,x,y,size=8,font=F,color=INK)=>{const t=pt(str),w=font.widthOfTextAtSize(t,size),h=size*1.1,dys=[0,-1,1,-2,2,-3,3,-4,4,-5,5,-6,6,-8,8],dxs=[0,w*0.5+4,-(w*0.5+4),w+6,-(w+6)];
+  const TL=(pp,str,x,y,size=8,font=F,color=INK)=>{const t=pt1(str),w=font.widthOfTextAtSize(t,size),h=size*1.1,dys=[0,-1,1,-2,2,-3,3,-4,4,-5,5,-6,6,-8,8],dxs=[0,w*0.5+4,-(w*0.5+4),w+6,-(w+6)];
     let best=null,bA=Infinity;
     for(const dy of dys)for(const dx of dxs){const X=x+dx,Y=y+dy*h,b=[X-1,Y-size*0.25,X+w+1,Y+size*0.85];const A=ocArea(b)+(Math.abs(dx)+Math.abs(dy*h))*0.01;
       if(A<bA){bA=A;best=[X,Y,b];}if(!ocCol(b))break;}
@@ -3099,17 +3103,17 @@ async function gerarPDF(){
     nSep++;const [w,h]=A4;const page=doc.addPage(A4);toc.push([titulo,doc.getPageCount()-1]);
     page.drawRectangle({x:0,y:0,width:w,height:h,color:SBG});page.drawRectangle({x:0,y:0,width:31,height:h,color:SAMB});
     const num=String(nSep).padStart(2,"0");const ns=290;page.drawText(num,{x:w-22-FB.widthOfTextAtSize(num,ns),y:h-300,size:ns,font:FB,color:SDIM});
-    const x=68;page.drawText(pt(`SEÇÃO ${num} DE ${String(totSep).padStart(2,"0")}  ·  AULA 2 — ${item.toUpperCase()}`),{x,y:h-74,size:9.5,font:CO,color:SAMB});
-    page.drawText(pt("Etapa do projeto"),{x,y:h-330,size:24,font:F,color:SSOFT});
+    const x=68;page.drawText(pt1(`SEÇÃO ${num} DE ${String(totSep).padStart(2,"0")}  ·  AULA 2 — ${item.toUpperCase()}`),{x,y:h-74,size:9.5,font:CO,color:SAMB});
+    page.drawText(pt1("Etapa do projeto"),{x,y:h-330,size:24,font:F,color:SSOFT});
     const maxw=w-x-56;let fs=38;const T=pt(titulo.toUpperCase());let ls=wrap(T,FB,fs,maxw);while(ls.length>2&&fs>24){fs-=2;ls=wrap(T,FB,fs,maxw);}
     let yy=h-380;ls.forEach(l=>{page.drawText(l,{x,y:yy,size:fs,font:FB,color:SCR});yy-=fs*1.12;});
     page.drawRectangle({x,y:yy+fs*0.45,width:86,height:5,color:SAMB});yy-=18;
     wrap(desc,F,12,maxw).forEach(l=>{page.drawText(l,{x,y:yy,size:12,font:F,color:SCR});yy-=17;});
-    yy-=22;page.drawText(pt("O QUE ESTA SEÇÃO CONTÉM"),{x,y:yy,size:9,font:CO,color:SAMB});yy-=20;
+    yy-=22;page.drawText(pt1("O QUE ESTA SEÇÃO CONTÉM"),{x,y:yy,size:9,font:CO,color:SAMB});yy-=20;
     itens.forEach(it=>{wrap(it,F,10.5,maxw-16).forEach((l,j)=>{if(j===0)page.drawCircle({x:x+3,y:yy+3.5,size:2.4,color:SAMB});page.drawText(l,{x:x+14,y:yy,size:10.5,font:F,color:SCR});yy-=15;});yy-=3;});
-    const fy=78,gw=(w-x-56)/FLUXO.length;page.drawText(pt("FLUXO DO PROJETO (AULA 2, SLIDE 7)"),{x,y:fy+30,size:7,font:CO,color:SSOFT});
-    const fluxoAtivo=FLUXO.indexOf(FLUXO_TITULO[titulo]);FLUXO.forEach((l,k)=>{const cx=x+k*gw;page.drawRectangle({x:cx,y:fy+10,width:gw-3,height:6,color:k===fluxoAtivo?SAMB:(k<fluxoAtivo?SSOFT:SDIM)});page.drawText(pt(l),{x:cx,y:fy-2,size:6.3,font:k===fluxoAtivo?FB:F,color:k===fluxoAtivo?SCR:SSOFT});});
-    page.drawText(pt(`${S.id.obra||"Projeto elétrico"}  ·  ${S.id.cliente||""}`).slice(0,100),{x,y:40,size:8,font:F,color:SSOFT});
+    const fy=78,gw=(w-x-56)/FLUXO.length;page.drawText(pt1("FLUXO DO PROJETO (AULA 2, SLIDE 7)"),{x,y:fy+30,size:7,font:CO,color:SSOFT});
+    const fluxoAtivo=FLUXO.indexOf(FLUXO_TITULO[titulo]);FLUXO.forEach((l,k)=>{const cx=x+k*gw;page.drawRectangle({x:cx,y:fy+10,width:gw-3,height:6,color:k===fluxoAtivo?SAMB:(k<fluxoAtivo?SSOFT:SDIM)});page.drawText(pt1(l),{x:cx,y:fy-2,size:6.3,font:k===fluxoAtivo?FB:F,color:k===fluxoAtivo?SCR:SSOFT});});
+    page.drawText(pt1(`${S.id.obra||"Projeto elétrico"}  ·  ${S.id.cliente||""}`).slice(0,100),{x,y:40,size:8,font:F,color:SSOFT});
   }
   const arqs=k=>S.anexos[k].length?S.anexos[k].map(f=>"Arquivo anexado: "+f.name):[simOn?"Documento SIMULADO gerado com os dados do projeto — corrigir e substituir":"Pendente: nenhum arquivo anexado"];
 
@@ -3120,7 +3124,7 @@ async function gerarPDF(){
     for(const f of fs){const bytes=b64ToBytes(f.b64);
       try{
         if(/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)){const src=await PDFDocument.load(bytes,{ignoreEncryption:true});const ps=await doc.copyPages(src,src.getPageIndices());ps.forEach(pp=>doc.addPage(pp));}
-        else{const img=/png/i.test(f.type)?await doc.embedPng(bytes):await doc.embedJpg(bytes);const land=img.width>img.height;const [pw,ph]=land?A4L:A4;const page=doc.addPage([pw,ph]);const sc=Math.min((pw-60)/img.width,(ph-80)/img.height);page.drawImage(img,{x:(pw-img.width*sc)/2,y:(ph-img.height*sc)/2-6,width:img.width*sc,height:img.height*sc});page.drawText(pt(`${titulo} — ${f.name}`),{x:30,y:ph-28,size:9,font:FB,color:MUT});}
+        else{const img=/png/i.test(f.type)?await doc.embedPng(bytes):await doc.embedJpg(bytes);const land=img.width>img.height;const [pw,ph]=land?A4L:A4;const page=doc.addPage([pw,ph]);const sc=Math.min((pw-60)/img.width,(ph-80)/img.height);page.drawImage(img,{x:(pw-img.width*sc)/2,y:(ph-img.height*sc)/2-6,width:img.width*sc,height:img.height*sc});page.drawText(pt1(`${titulo} — ${f.name}`),{x:30,y:ph-28,size:9,font:FB,color:MUT});}
       }catch(err){pendencia(titulo,`Não foi possível ler "${f.name}" (arquivo protegido ou corrompido).`);}
     }return true;};
   separador("Anotação de Responsabilidade Técnica","Item L","Documento registrado no CREA que vincula o responsável técnico ao projeto. É o primeiro documento entregue à distribuidora.",[`Responsável técnico: ${id.rt||"—"} — CREA ${id.crea||"—"}`,`ART nº ${id.art||"não informado"}`,...arqs("art")],0);
@@ -3301,15 +3305,15 @@ async function gerarPDF(){
   const sp=doc.insertPage(sumIndex,A4);
   const shift=i=>i>=sumIndex?i+1:i;
   const genS=new Set([...gen].map(shift));genS.add(sumIndex);genS.delete(0); // capa sem rodapé
-  let sy=841.89-M-18;sp.drawText(pt("Sumário"),{x:M,y:sy-18,size:18,font:FB,color:INK});sy-=26;sp.drawRectangle({x:M,y:sy,width:595.28-2*M,height:1.5,color:ACC});sy-=22;
-  toc.forEach(([t,i],k)=>{const n=String(shift(i)+1);sp.drawText(String(k+1).padStart(2,"0"),{x:M,y:sy,size:10.5,font:FB,color:ACC});sp.drawText(pt(t),{x:M+26,y:sy,size:10.5,font:F,color:INK});sp.drawText(n,{x:595.28-M-F.widthOfTextAtSize(n,10.5),y:sy,size:10.5,font:F,color:INK});sy-=18;});
-  {let ry=Math.min(sy-20,M+40+S.revisoes.length*14+30);sp.drawText(pt("Histórico de revisões"),{x:M,y:ry,size:11,font:FB,color:ACC});ry-=6;sp.drawRectangle({x:M,y:ry,width:595.28-2*M,height:0.8,color:LN});ry-=14;
-    [["Rev.",0],["Data",40],["Descrição",115],["Responsável",400]].forEach(([t,dx])=>sp.drawText(pt(t),{x:M+dx,y:ry,size:8,font:FB,color:MUT}));ry-=13;
-    S.revisoes.forEach(r=>{sp.drawText(pt(r.rev),{x:M,y:ry,size:8.5,font:FB,color:INK});sp.drawText(pt(r.data||""),{x:M+40,y:ry,size:8.5,font:F,color:INK});sp.drawText(pt(r.desc||"").slice(0,70),{x:M+115,y:ry,size:8.5,font:F,color:INK});sp.drawText(pt(r.autor||"").slice(0,30),{x:M+400,y:ry,size:8.5,font:F,color:INK});ry-=13;});}
+  let sy=841.89-M-18;sp.drawText(pt1("Sumário"),{x:M,y:sy-18,size:18,font:FB,color:INK});sy-=26;sp.drawRectangle({x:M,y:sy,width:595.28-2*M,height:1.5,color:ACC});sy-=22;
+  toc.forEach(([t,i],k)=>{const n=String(shift(i)+1);sp.drawText(String(k+1).padStart(2,"0"),{x:M,y:sy,size:10.5,font:FB,color:ACC});sp.drawText(pt1(t),{x:M+26,y:sy,size:10.5,font:F,color:INK});sp.drawText(n,{x:595.28-M-F.widthOfTextAtSize(n,10.5),y:sy,size:10.5,font:F,color:INK});sy-=18;});
+  {let ry=Math.min(sy-20,M+40+S.revisoes.length*14+30);sp.drawText(pt1("Histórico de revisões"),{x:M,y:ry,size:11,font:FB,color:ACC});ry-=6;sp.drawRectangle({x:M,y:ry,width:595.28-2*M,height:0.8,color:LN});ry-=14;
+    [["Rev.",0],["Data",40],["Descrição",115],["Responsável",400]].forEach(([t,dx])=>sp.drawText(pt1(t),{x:M+dx,y:ry,size:8,font:FB,color:MUT}));ry-=13;
+    S.revisoes.forEach(r=>{sp.drawText(pt1(r.rev),{x:M,y:ry,size:8.5,font:FB,color:INK});sp.drawText(pt1(r.data||""),{x:M+40,y:ry,size:8.5,font:F,color:INK});sp.drawText(pt1(r.desc||"").slice(0,70),{x:M+115,y:ry,size:8.5,font:F,color:INK});sp.drawText(pt1(r.autor||"").slice(0,30),{x:M+400,y:ry,size:8.5,font:F,color:INK});ry-=13;});}
   // carimbo e numeração
   const N=doc.getPageCount();
   doc.getPages().forEach((pp,i)=>{const {width:w}=pp.getSize();const lab=pt(`Folha ${i+1}/${N}`);
-    if(genS.has(i)){pp.drawLine({start:{x:M,y:M-4},end:{x:w-M,y:M-4},thickness:0.6,color:LN});pp.drawText(pt(`${S.id.obra||"Projeto elétrico"} — ${S.id.cliente||""}`).slice(0,110),{x:M,y:M-16,size:7.5,font:F,color:MUT});pp.drawText(pt(`RT: ${S.id.rt||"—"} · CREA ${S.id.crea||"—"}`),{x:M,y:M-26,size:7.5,font:F,color:MUT});}
+    if(genS.has(i)){pp.drawLine({start:{x:M,y:M-4},end:{x:w-M,y:M-4},thickness:0.6,color:LN});pp.drawText(pt1(`${S.id.obra||"Projeto elétrico"} — ${S.id.cliente||""}`).slice(0,110),{x:M,y:M-16,size:7.5,font:F,color:MUT});pp.drawText(pt1(`RT: ${S.id.rt||"—"} · CREA ${S.id.crea||"—"}`),{x:M,y:M-26,size:7.5,font:F,color:MUT});}
     if(i>0&&i<N-1)pp.drawText(lab,{x:w-M-F.widthOfTextAtSize(lab,7.5),y:genS.has(i)?M-16:12,size:7.5,font:F,color:MUT});}); // capa e contracapa sem número
   const bytes=await doc.save();
   setP(1,`PDF pronto: ${N} folhas, ${fmt(bytes.length/1048576,1)} MB.`);
