@@ -2434,9 +2434,17 @@ function pt(s){s=String(s??"").replace(/≤/g,"<=").replace(/≥/g,">=").replace
   let o="";for(const ch of s){const c=ch.codePointAt(0);if(c===10||(c>=32&&c<127)||(c>=160&&c<256)||WIN.has(ch))o+=ch;else if(c<32||(c>=127&&c<160))continue;else o+="?";}return o;}
 // uma linha só (para drawText direto): quebras viram espaço
 function pt1(s){return pt(s).replace(/\n+/g," ");}
+// biblioteca de PDF e logotipos: entram ao gerar o PDF ou, sem pressa, depois de a tela abrir (a página abre bem mais leve)
+let LIBS_PDF=null;
+function carregarLibsPDF(){
+  if(!LIBS_PDF){LIBS_PDF=(async()=>{for(const src of ["js/vendor/pdf-lib.min.js","js/logos.js"])await new Promise((ok,falha)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>{s.remove();falha(new Error(src));};document.head.appendChild(s);});})();
+    LIBS_PDF.catch(()=>{LIBS_PDF=null;});}
+  return LIBS_PDF;}
+window.addEventListener("load",()=>{if(!(navigator.connection&&navigator.connection.saveData))setTimeout(()=>carregarLibsPDF().catch(()=>{}),3000);});
 async function gerarPDF(){
   const prog=document.getElementById("pdfProg"),msg=document.getElementById("pdfMsg");
   const setP=(x,m)=>{prog.hidden=false;prog.firstElementChild.style.width=(x*100)+"%";if(m){msg.hidden=false;msg.className="note";msg.textContent=m;}};
+  if(!window.PDFLib){setP(0.02,"Preparando o gerador de PDF...");await carregarLibsPDF().catch(()=>{});}
   if(!window.PDFLib){msg.hidden=false;msg.className="note bad";msg.textContent="A biblioteca de PDF não carregou. Verifique se o arquivo js/vendor/pdf-lib.min.js está na pasta.";return;}
   try{
   calc();setP(0.05,"Montando documentos gerados...");
