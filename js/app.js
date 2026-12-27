@@ -113,9 +113,11 @@ function persist(){clearTimeout(saveT);saveT=setTimeout(()=>{try{const c=Object.
 /* ============================================================
    CÁLCULO
    ============================================================ */
-const fmtN=x=>x!==""&&x!=null&&isFinite(+x)?Number(x).toLocaleString("pt-BR",{maximumFractionDigits:2}):"—"; // número com vírgula decimal, sem casas fixas
+// formatadores prontos: criar um a cada número (toLocaleString) era o que travava as etapas no celular
+const NF_={},nfBR=(k,o)=>NF_[k]||(NF_[k]=new Intl.NumberFormat("pt-BR",o));
+const fmtN=x=>x!==""&&x!=null&&isFinite(+x)?nfBR("n",{maximumFractionDigits:2}).format(Number(x)):"—"; // número com vírgula decimal, sem casas fixas
 const lumTxt=c=>c.luminarias?`${c.luminarias} (${c.cols} × ${c.rows})${c.luminarias>c.nCalc?` +${c.luminarias-c.nCalc}`:""}`:"0"; // luminárias, grade colunas × linhas e acréscimo para fechar a grade
-const fmt=(x,d=1)=>isFinite(x)?Number(x).toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d}):"—";
+const fmt=(x,d=1)=>isFinite(x)?nfBR(d,{minimumFractionDigits:d,maximumFractionDigits:d}).format(Number(x)):"—";
 const fmt0=x=>fmt(x,0);
 const sec=s=>String(s).replace(".",",");
 function fct(met){const p=S.par;return met==="D"?(T40_SOLO[p.tempSolo]??1):(T40_AR[p.temp]??1);}
@@ -1329,7 +1331,7 @@ function horasEstimadas(){
   const serv=materiais().horasServ,impl=PROD.implBase+PROD.teste*nC+PROD.implMotor*nM;
   const r=x=>Math.ceil(x*2)/2;return {eng:r(eng),serv:r(serv),impl:r(impl)};
 }
-const brl=v=>isFinite(v)?v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"}):"—";
+const brl=v=>isFinite(v)?nfBR("brl",{style:"currency",currency:"BRL"}).format(v):"—";
 function precoMsg(c){return `${c.nEst?`* ${c.nEst} de ${c.m.length} itens com preço de referência estimado (base ${PRECOS_REF_DATA}), somando ${brl(c.totEst)} — substitua por cotações. `:""}${c.semPreco?`${c.semPreco} item(ns) sem preço (não somados).`:c.nEst?"":"Todos os itens com preço informado."}`;}
 function custos(){const m=materiais();const tot=m.reduce((a,r)=>a+r.sub,0);const semPreco=m.filter(r=>!r.pu).length,nEst=m.filter(r=>r.est).length,totEst=m.filter(r=>r.est).reduce((a,r)=>a+r.sub,0);const por={};m.forEach(r=>por[r.g]=(por[r.g]||0)+r.sub);return {m,tot,semPreco,nEst,totEst,por};}
 // Orçamento: materiais + serviços (horas × valor/hora) + despesas → custo direto; lucro sobre o custo; impostos "por dentro" no preço de venda
@@ -2192,7 +2194,11 @@ function contornoEdif(){const p=posAmbientes().filter(r=>r.L>0&&r.W>0);if(!p.len
   return {x:x1,y:y1,L:x2-x1,W:y2-y1,H:Math.max(0,...p.map(r=>+r.a.altura||0))};}
 // roteador ortogonal: caminho de menor custo numa grade, com custo alto fora dos ambientes e penalidade por curva,
 // para que canaletas e eletrodutos corram por dentro das áreas (e saiam delas só quando não houver alternativa)
-function criarRoteador(rects,bb,evitar=[],guias=[]){
+// o traçado de um caminho só muda se a planta mudar: guarda o último roteador e devolve cópias dos pontos
+let ROT_={k:"",r:null};
+function criarRoteador(rects,bb,evitar=[],guias=[]){const k=JSON.stringify([rects,bb,evitar,guias]);if(ROT_.k!==k)ROT_={k,r:novoRoteador(rects,bb,evitar,guias)};
+  const r_=ROT_.r;return (a,b)=>{const r=r_(a,b);return {pts:r.pts.map(p=>[...p]),L:r.L};};}
+function novoRoteador(rects,bb,evitar,guias){
   const span=Math.max(bb.x2-bb.x1,bb.y2-bb.y1,1),st=Math.max(0.25,Math.ceil(span/140*4)/4);
   const x0=bb.x1-2*st,y0=bb.y1-2*st,nx=Math.ceil((bb.x2-x0)/st)+3,ny=Math.ceil((bb.y2-y0)/st)+3,N=nx*ny;
   const dentro=new Uint8Array(N),perto=new Uint8Array(N),guia=new Uint8Array(N);

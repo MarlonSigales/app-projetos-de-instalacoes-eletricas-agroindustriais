@@ -28,7 +28,7 @@ function El(id){this.id=id;this.innerHTML="";this.textContent="";this.hidden=fal
 ["setAttribute","removeAttribute","scrollIntoView","addEventListener","click","remove"].forEach(k=>El.prototype[k]=function(){});
 El.prototype.appendChild=function(c){return c;};El.prototype.querySelector=function(){return null;};El.prototype.getBoundingClientRect=function(){return {left:0,top:0,bottom:0};};
 El.prototype.matches=function(){return false;};El.prototype.contains=function(){return false;};
-var __els={};var document={body:new El("body"),activeElement:null,getElementById:function(id){return __els[id]||(__els[id]=new El(id));},
+var __els={};var document={body:new El("body"),head:new El("head"),activeElement:null,getElementById:function(id){return __els[id]||(__els[id]=new El(id));},
   querySelector:function(){return null;},querySelectorAll:function(){return [];},addEventListener:function(){},createElement:function(t){return new El(t);}};
 var window=globalThis;window.innerWidth=1400;window.addEventListener=function(){};window.scrollTo=function(){};var self=globalThis;
 var __ls={};var localStorage={getItem:k=>__ls[k]??null,setItem:(k,v)=>{__ls[k]=String(v);},removeItem:k=>{delete __ls[k];}};
@@ -47,7 +47,7 @@ S=sample();calc();
 t("exemplo: todas as etapas renderizam",views().length===0,views().join("; "));
 t("exemplo: todos os circuitos com solução",R.out.every(o=>o.s));
 t("exemplo: queda total dentro do limite",R.out.every(o=>o.dvOk));
-t("sub-quadro: QF-PROD soma a carga do QD-SECADOR",R.quadros.find(q=>q.q.nome==="QF-PROD").S>R.quadros.find(q=>q.q.nome==="QD-SECADOR").S);
+t("sub-quadro: QLF-PROD soma a carga do QD-SECADOR",R.quadros.find(q=>q.q.nome==="QLF-PROD").S>R.quadros.find(q=>q.q.nome==="QD-SECADOR").S);
 t("Tab. 58: PE de 150 mm² = 95 mm²",sPE(150)===95);
 t("Tab. 41: FCRS 1,0 K·m/W = 1,18",Math.abs((S.par.rhoSolo=1,fcrho("D"))-1.18)<1e-9);S.par.rhoSolo=2.5;calc();
 t("Icc decresce ao longo da cadeia",R.quadros.every(q=>!q.pai||q.iccMax<=R.quadros.find(z=>z.q.nome===q.pai).iccMax+1e-9));
@@ -93,7 +93,7 @@ S=sample();S.forn.sistema="1F-220";calc();t("monofásico: etapas renderizam (lig
 
 // 5) DXF
 S=sample();calc();exportarDXF();const dx=__saida.dxf;
-t("DXF gerado com cabeçalho e EOF",!!dx&&(s=>s.startsWith("0\r\nSECTION")&&s.trim().endsWith("EOF"))(String.fromCharCode.apply(null,Array.from(dx))));
+t("DXF gerado com cabeçalho e EOF",!!dx&&(s=>s.startsWith("0\r\nSECTION")&&s.trim().endsWith("EOF"))(Array.from(dx,c=>String.fromCharCode(c)).join("")));
 return JSON.stringify({ok,falhas});
 })()
 """
