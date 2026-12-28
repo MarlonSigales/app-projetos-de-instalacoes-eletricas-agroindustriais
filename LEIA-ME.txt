@@ -106,3 +106,5 @@ CRÉDITOS E LICENÇA
 VERSAO NOVA (caixa "Atualizar versao", desligada por padrao)
   js/versao-nova.js         modulo comum: mostra so o essencial; nao altera dados nem calculos
   js/versao-nova-config.js  o que e essencial em cada etapa deste aplicativo
+  ATENCAO: nao serve para os projetos da disciplina (pula criterios, condutores, canaletas,
+  desenhos, memorial, ART e orcamento). O programa avisa antes de ligar e enquanto estiver ligada.
