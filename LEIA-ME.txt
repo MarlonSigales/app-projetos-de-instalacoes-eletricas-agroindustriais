@@ -98,7 +98,7 @@ TESTES AUTOMÁTICOS
 CRÉDITOS E LICENÇA
   Software de Apoio a Projetos de Instalações Elétricas Agroindustriais
   Laboratório de Instrumentação Agrícola — Engenharia Agrícola — CEng — UFPel
-  Responsáveis: Marlon Soares Sigales, Ádamo de Souza Araújo e Ricardo Scherer Pohndorf
+  Responsáveis: Marlon Soares Sigales, Ádamo de Sousa Araújo e Ricardo Scherer Pohndorf
   Uso livre, por conta e risco do utilizador; modificações não permitidas fora do
   repositório original. Termos completos no arquivo LICENSE.
   Repositório: https://github.com/MarlonSigales/app-projetos-de-instalacoes-eletricas-agroindustriais

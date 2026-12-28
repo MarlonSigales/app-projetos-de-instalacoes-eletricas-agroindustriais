@@ -18,7 +18,7 @@ const ANEXOS=[
 function blank(){
   return {
     v:1,
-    id:{cliente:"",obra:"",atividade:"",local:"",municipio:"",uc:"",distribuidora:"",rt:"",crea:"",art:"",projetista:"",data:new Date().toISOString().slice(0,10)},
+    id:{cliente:"",obra:"",atividade:"",local:"",municipio:"",uc:"",distribuidora:"",rt:"",crea:"",art:"",projetista:"",data:new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)},
     projetos:{eletrico:true,luminotecnico:false,spda:false},
     forn:{espComp:"",espLarg:"",entLado:"",entPos:"",sistema:"380/220",atend:"BT",classe:"rural",subclasse:"Agroindustrial",tensaoPrim:13.8,subterraneo:false,modalidade:"",iccMT:"",Lmt:30,trafo:false,trafoKVA:"",rede:"",distRede:"",Lent:15,metEnt:"D",aterr:"TN-S",aerea:true,aq:"AQ2",spda:false,rhoEletrica:"",ra:30,ul:50,obs:""},
     par:{temp:30,tempSolo:20,rhoSolo:2.5,metDist:"B1",metBaix:"B1",agrDist:"feixe",espEnt:"nula",arrF:"trifolio",arrG:"horizontal",ipin:7,dvPartida:10,simular:true,softLim:3,invLim:1.5,bobina:"220 Vca",icc:6,dpsSempre:false,distAuto:true,dvTerm:4,dvTotal:5,dvEnt:1,rho:0.0206,curva:"C",curvaMotor:"D",reserva:20,sobra:10,neutroRed:false,ocupCan:40,espSupCan:1.5,baixAparente:true,xCabo:0.08,rTerra:10,nEquip:6,lEquip:10,corrFP:true,fpAlvo:0.92,emerg:true,zTrafo:4.5,tipoSub:"poste"},
@@ -45,7 +45,7 @@ const CAT_SERV={eng:"Engenharia",serv:"Serviço / execução",impl:"Implantaçã
 function sample(){
   const s=blank();
   s.exemplo=true;
-  s.id={cliente:"Agroindústria Exemplo Ltda. (dados fictícios)",obra:"Mini-indústria de beneficiamento de grãos",atividade:"Secagem, descascamento, moagem e ensacamento de grãos",local:"Estrada rural, km 8",municipio:"Pelotas/RS",uc:"0000000",distribuidora:"CEEE Equatorial",rt:"Nome do responsável técnico",crea:"RS000000",art:"",projetista:"Turma 2026.2",data:new Date().toISOString().slice(0,10)};
+  s.id={cliente:"Agroindústria Exemplo Ltda. (dados fictícios)",obra:"Mini-indústria de beneficiamento de grãos",atividade:"Secagem, descascamento, moagem e ensacamento de grãos",local:"Estrada rural, km 8",municipio:"Pelotas/RS",uc:"0000000",distribuidora:"CEEE Equatorial",rt:"Nome do responsável técnico",crea:"RS000000",art:"",projetista:"Turma 2026.2",data:new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)};
   s.projetos={eletrico:true,luminotecnico:true,spda:true};
   s.forn={espComp:40,espLarg:16,entLado:"dir",entPos:12,sistema:"380/220",atend:"BT",classe:"rural",subclasse:"Agroindustrial",tensaoPrim:13.8,subterraneo:false,modalidade:"Convencional monômia",trafo:false,trafoKVA:"",rede:"Rede secundária trifásica 380/220 V da distribuidora",distRede:"30 m",Lent:21,metEnt:"D",aterr:"TN-S",aerea:true,aq:"AQ2",spda:true,rhoEletrica:"",ra:30,ul:50,obs:"Padrão de entrada trifásico com medição direta, conforme categoria do RIC da distribuidora."};
   s.quadros=[{nome:"QGBT",L:0,met:"B1",pai:"",infl:"seco",x:29.85,y:11.5},{nome:"QLF-PROD",L:25,met:"B1",pai:"QGBT",infl:"poeira",x:23.85,y:6.5},{nome:"QLF-ADM",L:18,met:"B1",pai:"QGBT",infl:"seco",x:29.85,y:9.3},{nome:"QD-SECADOR",L:15,met:"B1",pai:"QLF-PROD",infl:"poeiraAlta",x:0.15,y:3}];
@@ -97,7 +97,7 @@ function sample(){
 const CREDITOS={
   software:"Software de Apoio a Projetos de Instalações Elétricas Agroindustriais",
   lab:"Laboratório de Instrumentação Agrícola",
-  resp:["Marlon Soares Sigales","Ádamo de Souza Araújo","Ricardo Scherer Pohndorf"],
+  resp:["Marlon Soares Sigales","Ádamo de Sousa Araújo","Ricardo Scherer Pohndorf"],
   repo:"https://github.com/MarlonSigales/app-projetos-de-instalacoes-eletricas-agroindustriais",
   licenca:"Uso livre e gratuito, por conta e risco do utilizador. O software é fornecido no estado em que se encontra, sem garantia de qualquer natureza; os autores e a UFPel não se responsabilizam por danos ou prejuízos decorrentes do seu uso. Os resultados são de apoio ao projeto e devem ser verificados por profissional legalmente habilitado, que responde tecnicamente pelo projeto. Não são permitidas modificações, redistribuição de versões modificadas ou obras derivadas fora do repositório original (github.com/MarlonSigales/app-projetos-de-instalacoes-eletricas-agroindustriais); sugestões e contribuições devem ser feitas no repositório oficial."
 };
@@ -2016,7 +2016,7 @@ document.addEventListener("click",e=>{
     S.quadros.forEach(x=>{if(x!==q&&x.pai===nm)x.pai=dest;}); // sub-quadros passam para a origem do quadro removido
     S.quadros.splice(j,1);S.circ.forEach(c=>{if(c.q===nm)c.q=dest;});persist();render(true);toast(`Quadro ${nm} removido: circuitos e sub-quadros transferidos para ${dest}.`);return;}
   if(b.id==="addRev"){const ult=S.revisoes.at(-1)?.rev||"00",prox=/^\d+$/.test(ult)?String(+ult+1).padStart(ult.length,"0"):String.fromCharCode(ult.charCodeAt(0)+1);
-    S.revisoes.push({rev:prox,data:new Date().toISOString().slice(0,10),desc:"",autor:S.id.rt||""});persist();render(true);return;}
+    S.revisoes.push({rev:prox,data:new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10),desc:"",autor:S.id.rt||""});persist();render(true);return;}
   if(b.dataset.delrev!=null){S.revisoes.splice(+b.dataset.delrev,1);persist();render(true);return;}
   if(b.id==="usarHoras"){const h=horasEstimadas();["eng","serv","impl"].forEach(c=>{let r=S.orc.servicos.find(x=>x.cat===c);if(!r){r=Object.assign({},SERVICOS_PADRAO.find(x=>x.cat===c));S.orc.servicos.push(r);}r.h=h[c];});persist();render(true);toast("Horas estimadas aplicadas. Confira o valor da hora de cada categoria.");return;}
   if(b.id==="btnDxf"){exportarDXF();return;}
@@ -2543,7 +2543,7 @@ async function gerarPDF(){
   const dTC=(pp,s,cx,y,size,font,color)=>{const t=pt(s);pp.drawText(t,{x:cx-font.widthOfTextAtSize(t,size)/2,y,size,font,color});};
   const dTR=(pp,s,xr,y,size,font,color)=>{const t=pt(s);pp.drawText(t,{x:xr-font.widthOfTextAtSize(t,size),y,size,font,color});};
   const aneis=(pp,cx,cy,rs)=>rs.forEach(r=>pp.drawCircle({x:cx,y:cy,size:r,borderColor:CD,borderWidth:0.8}));
-  const dataLonga=new Date((id.data||new Date().toISOString().slice(0,10))+"T12:00:00").toLocaleDateString("pt-BR",{day:"numeric",month:"long",year:"numeric"});
+  const dataLonga=new Date((id.data||new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10))+"T12:00:00").toLocaleDateString("pt-BR",{day:"numeric",month:"long",year:"numeric"});
   {newPage(false,"Capa");const X=58,XR=W-40;
     pg.drawRectangle({x:0,y:0,width:W,height:H,color:CV});aneis(pg,W-20,H-250,[110,150,190,230]);
     // cabeçalho
@@ -3148,7 +3148,7 @@ async function gerarPDF(){
   setP(0.2);
   separador("Solicitação à distribuidora","Carta de solicitação","Carta que encaminha o projeto para análise e aprovação, com os dados de enquadramento da unidade consumidora.",[`Destinatário: ${id.distribuidora||"distribuidora local"}`,`Classe ${R.cls.classeT} / ${R.cls.subclasse} — Grupo ${R.cls.grupo}, subgrupo ${R.cls.sub}`,`Carga instalada ${fmt(R.inst,2)} kW · demanda com reserva ${fmt(R.ent.S,2)} kVA`,`Alimentação: ${sys.nome}`],1);
   h1("Carta de solicitação à distribuidora");
-  const hoje=new Date((id.data||new Date().toISOString().slice(0,10))+"T12:00:00").toLocaleDateString("pt-BR",{day:"numeric",month:"long",year:"numeric"});
+  const hoje=new Date((id.data||new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10))+"T12:00:00").toLocaleDateString("pt-BR",{day:"numeric",month:"long",year:"numeric"});
   text(`${id.municipio||"Município"}, ${hoje}.`,{gap:14});
   text(`À ${id.distribuidora||"Distribuidora"}`,{font:FB});text("Setor de análise de projetos particulares",{gap:14});
   text(`Assunto: solicitação de análise e aprovação de projeto elétrico — ${id.obra||"obra"}${id.uc?`, UC ${id.uc}`:""}.`,{font:FB,gap:12});
