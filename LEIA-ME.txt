@@ -102,3 +102,7 @@ CRÉDITOS E LICENÇA
   Uso livre, por conta e risco do utilizador; modificações não permitidas fora do
   repositório original. Termos completos no arquivo LICENSE.
   Repositório: https://github.com/MarlonSigales/app-projetos-de-instalacoes-eletricas-agroindustriais
+
+VERSAO NOVA (caixa "Atualizar versao", desligada por padrao)
+  js/versao-nova.js         modulo comum: mostra so o essencial; nao altera dados nem calculos
+  js/versao-nova-config.js  o que e essencial em cada etapa deste aplicativo
